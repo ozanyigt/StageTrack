@@ -1,11 +1,11 @@
 import { ArrowLeftOutlined, CameraOutlined, DeleteOutlined, InboxOutlined, PrinterOutlined, ScanOutlined, UndoOutlined } from '@ant-design/icons';
 import { Alert, App, Button, Card, Flex, Modal, Popconfirm, Skeleton, Space, Table, Tabs, Tag, Typography, Upload } from 'antd';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { equipmentApi, labelApi, warehouseApi } from '../../api/endpoints';
-import { UNIT_STATUSES, type EquipmentDetail, type Movement } from '../../api/types';
+import { equipmentApi, folderApi, labelApi, warehouseApi } from '../../api/endpoints';
+import { UNIT_STATUSES, type EquipmentDetail, type EquipmentDiscipline, type Movement } from '../../api/types';
 import { Permissions, useAuth } from '../../auth/AuthContext';
 import { AuthImage } from '../../components/AuthImage';
 import { CollaborationPanel } from '../../components/CollaborationPanel';
@@ -20,6 +20,17 @@ import { CaseContentTab } from './CaseContentTab';
 import { EquipmentRelationsTab, EquipmentSuppliersTab } from './EquipmentRelationsTab';
 import { UnitGrid } from './UnitGrid';
 
+/**
+ * Who gets the LED tab. Pitch, pixel counts and port capacity describe screen gear, so they are offered to
+ * the trades that have screens in them - the LED walls themselves, and the video folder where the firm keeps
+ * the processors that drive them. A moving head or a line array has no such data, and the empty tab on its
+ * card was only ever an invitation to put data where it does not belong.
+ *
+ * The tab is a view, never a store: a product that already carries LED data keeps it in the database when it
+ * moves to a trade that does not show the tab, and sees it again when it moves back.
+ */
+export const showsLedTab = (discipline?: EquipmentDiscipline | null) => discipline === 'Led' || discipline === 'Video';
+
 export function EquipmentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation();
@@ -33,6 +44,11 @@ export function EquipmentDetailPage() {
   const propertiesGuard = useRef<(() => Promise<boolean>) | null>(null);
 
   const equipment = useQuery({ queryKey: ['equipment', id], queryFn: () => equipmentApi.get(id!) });
+  // The folder tree holds the trade, and the layout around this page has already fetched it.
+  const folders = useQuery({ queryKey: ['folders'], queryFn: folderApi.list });
+
+  // Another product, read from the top: a tab the last one had may not even exist on this one.
+  useEffect(() => setTab('properties'), [id]);
   const apply = (saved: EquipmentDetail) => queryClient.setQueryData(['equipment', id], saved);
 
   const archive = useMutation({
@@ -57,6 +73,7 @@ export function EquipmentDetailPage() {
   if (equipment.isLoading || !equipment.data) return <Skeleton active />;
   const e = equipment.data;
   const backTo = e.folderId ? `/equipment?folder=${e.folderId}` : '/equipment';
+  const trade = folders.data?.find((f) => f.id === e.folderId)?.effectiveDiscipline ?? null;
 
   const tabs = [
     {
@@ -89,8 +106,10 @@ export function EquipmentDetailPage() {
     },
     { key: 'suppliers', label: `${t('equipmentDetail.tabs.suppliers')} (${e.suppliers.length})`, children: <EquipmentSuppliersTab equipment={e} /> },
     // Only for a firm that bought the LED module: the server strips the permission otherwise and the tab goes with it.
-    // A case is a box, not a panel or a processor: it never carries LED data.
-    ...(can(Permissions.Design) && e.type !== 'Case' ? [{ key: 'led', label: t('equipmentDetail.tabs.led'), children: <EquipmentLedTab equipment={e} /> }] : []),
+    // A case is a box, not a panel or a processor: it never carries LED data, and neither does a fixture.
+    ...(can(Permissions.Design) && e.type !== 'Case' && showsLedTab(trade)
+      ? [{ key: 'led', label: t('equipmentDetail.tabs.led'), children: <EquipmentLedTab equipment={e} /> }]
+      : []),
     { key: 'inspection', label: t('equipmentDetail.tabs.inspection'), children: <EquipmentInspectionTab equipment={e} /> },
     ...(can(Permissions.Maintenance) ? [{ key: 'repairs', label: t('equipmentDetail.tabs.repairs'), children: <EquipmentRepairsTab equipment={e} /> }] : []),
     { key: 'history', label: t('equipmentDetail.tabs.history'), children: <HistoryTab equipmentId={e.id} /> },
