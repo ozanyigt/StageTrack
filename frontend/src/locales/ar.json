@@ -79,12 +79,11 @@
     "ledSimulation": "المحاكاة",
     "ledStage": "المسرح ثلاثي الأبعاد",
     "quoteDraft": "إعداد مسودة عرض سعر",
-    "designLed": "تصميم LED",
-    "designVideo": "تصميم الفيديو",
-    "designSound": "تصميم الصوت",
-    "designLight": "تصميم الإضاءة",
-    "designTruss": "تصميم الترس",
-    "designScaff": "تصميم السقالة",
+    "designLed": "LED",
+    "designSound": "الصوت",
+    "designLight": "الإضاءة",
+    "designTruss": "الترس",
+    "designScaff": "السقالة",
     "totalPower": "إجمالي الطاقة"
   },
   "dashboard": {
@@ -1741,7 +1740,18 @@
         "Scaff": "سقالة · {{m}} م",
         "Flown": "ترس · {{m}} م"
       }
-    }
+    },
+    "widthPanels": "العرض (لوحات)",
+    "heightPanels": "الارتفاع (لوحات)",
+    "widthM": "العرض (م)",
+    "heightM": "الارتفاع (م)",
+    "area": "المساحة",
+    "resolution": "الدقة",
+    "noWeight": "بلا وزن",
+    "totalPanels": "الإجمالي",
+    "nothingInJob": "لا توجد شاشات أو معدات فيديو في المهمة بعد.",
+    "videoEquipment": "معدات الفيديو",
+    "videoEquipmentHint": "سويتشر، ميديا سيرفر، كابل… لا يُقترح شيء هنا."
   },
   "pixel": {
     "label": {

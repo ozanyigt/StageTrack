@@ -317,7 +317,8 @@ export interface EquipmentLineDto {
   found: boolean;
   count: number;
   weightKg: number;
-  watt: number;
+  /** Named after the server's field; the page used to read "watt" and silently got nothing. */
+  powerW: number;
   unitCurrentA: number;
   currentA: number;
   unitsPerCircuit: number;
@@ -326,7 +327,7 @@ export interface EquipmentLineDto {
 
 export interface EquipmentPowerResultDto {
   lines: EquipmentLineDto[];
-  total: { count: number; weightKg: number; watt: number; currentA: number; circuits: number };
+  total: { count: number; weightKg: number; powerW: number; currentA: number; circuits: number };
 }
 
 // ---------------------------------------------------------------- Transport

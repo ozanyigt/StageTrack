@@ -79,12 +79,11 @@
     "ledSimulation": "Simulation",
     "ledStage": "3D stage",
     "quoteDraft": "Prepare a quote draft",
-    "designLed": "LED design",
-    "designVideo": "Video design",
-    "designSound": "Sound design",
-    "designLight": "Lighting design",
-    "designTruss": "Truss design",
-    "designScaff": "Scaffolding design",
+    "designLed": "LED",
+    "designSound": "Sound",
+    "designLight": "Lighting",
+    "designTruss": "Truss",
+    "designScaff": "Scaff",
     "totalPower": "Total power"
   },
   "dashboard": {
@@ -1741,7 +1740,18 @@
         "Scaff": "Scaff · {{m}} m",
         "Flown": "Truss · {{m}} m"
       }
-    }
+    },
+    "widthPanels": "Width (panels)",
+    "heightPanels": "Height (panels)",
+    "widthM": "Width (m)",
+    "heightM": "Height (m)",
+    "area": "Area",
+    "resolution": "Resolution",
+    "noWeight": "no weight",
+    "totalPanels": "Total",
+    "nothingInJob": "The job has no screens or video equipment yet.",
+    "videoEquipment": "Video equipment",
+    "videoEquipmentHint": "Switcher, media server, cable… Nothing here is suggested for you."
   },
   "pixel": {
     "label": {

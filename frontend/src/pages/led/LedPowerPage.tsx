@@ -58,7 +58,7 @@ export function LedPowerPage() {
     const row = equipmentPower.data?.lines.find((r) => r.id === line.id);
     const current = map.get(line.discipline) ?? { watt: 0, currentA: 0, circuits: 0, weightKg: 0, count: 0 };
     map.set(line.discipline, {
-      watt: current.watt + (row?.watt ?? 0),
+      watt: current.watt + (row?.powerW ?? 0),
       currentA: current.currentA + (row?.currentA ?? 0),
       circuits: current.circuits + (row?.circuits ?? 0),
       weightKg: current.weightKg + (row?.weightKg ?? 0),
@@ -68,7 +68,7 @@ export function LedPowerPage() {
   }, new Map<EquipmentDiscipline, { watt: number; currentA: number; circuits: number; weightKg: number; count: number }>());
 
   const tradeTotals = equipmentPower.data?.total;
-  const grandWatt = (power?.totalPowerMaxW ?? 0) + (tradeTotals?.watt ?? 0);
+  const grandWatt = (power?.totalPowerMaxW ?? 0) + (tradeTotals?.powerW ?? 0);
   const grandCircuits = (power?.totalCircuits ?? 0) + (tradeTotals?.circuits ?? 0);
   const deviceName = (id: string) =>
     [...(processors.data ?? []), ...(extenders.data ?? [])].find((d) => d.equipmentId === id)?.code ?? id;
@@ -91,7 +91,7 @@ export function LedPowerPage() {
           <Statistic title={t('draft.grandWatt')} value={Math.round(grandWatt)} suffix="W" />
           <Statistic title={t('draft.grandCircuits')} value={grandCircuits} />
           <Statistic title={t('draft.ledShare')} value={Math.round(power?.totalPowerMaxW ?? 0)} suffix="W" />
-          <Statistic title={t('draft.tradeShare')} value={Math.round(tradeTotals?.watt ?? 0)} suffix="W" />
+          <Statistic title={t('draft.tradeShare')} value={Math.round(tradeTotals?.powerW ?? 0)} suffix="W" />
           <Statistic title={t('draft.tradeWeight')} value={Math.round(tradeTotals?.weightKg ?? 0)} suffix="kg" />
         </Flex>
       </Card>
@@ -227,7 +227,7 @@ export function LedPowerPage() {
                     render: (_: unknown, l: JobLine) => {
                       const row = equipmentPower.data?.lines.find((r) => r.id === l.id);
                       // "found: false" is the server saying it has no power for this product, not that it draws none.
-                      return row?.found ? Math.round(row.watt).toLocaleString() : <Typography.Text type="secondary">{t('draft.noPower')}</Typography.Text>;
+                      return row?.found ? Math.round(row.powerW).toLocaleString() : <Typography.Text type="secondary">{t('draft.noPower')}</Typography.Text>;
                     },
                   },
                   {

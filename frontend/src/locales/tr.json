@@ -79,12 +79,11 @@
     "ledSimulation": "Simülasyon",
     "ledStage": "3D sahne",
     "quoteDraft": "Teklif Taslağı Hazırla",
-    "designLed": "LED tasarımı",
-    "designVideo": "Video tasarımı",
-    "designSound": "Ses tasarımı",
-    "designLight": "Işık tasarımı",
-    "designTruss": "Truss tasarımı",
-    "designScaff": "Scaff tasarımı",
+    "designLed": "LED",
+    "designSound": "Ses",
+    "designLight": "Işık",
+    "designTruss": "Truss",
+    "designScaff": "Scaff",
     "totalPower": "Toplam güç"
   },
   "dashboard": {
@@ -1741,7 +1740,18 @@
         "Scaff": "Scaff · {{m}} m",
         "Flown": "Truss · {{m}} m"
       }
-    }
+    },
+    "widthPanels": "Genişlik (panel)",
+    "heightPanels": "Yükseklik (panel)",
+    "widthM": "Genişlik (m)",
+    "heightM": "Yükseklik (m)",
+    "area": "Alan",
+    "resolution": "Çözünürlük",
+    "noWeight": "ağırlık yok",
+    "totalPanels": "Toplam",
+    "nothingInJob": "İşte henüz ekran ya da video ekipmanı yok.",
+    "videoEquipment": "Video ekipmanı",
+    "videoEquipmentHint": "Switcher, media server, kablo… Sistem burada bir şey önermez."
   },
   "pixel": {
     "label": {

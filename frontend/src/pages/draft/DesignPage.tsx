@@ -13,7 +13,6 @@ import { DisciplineDesign } from './DisciplineDesign';
 /** The URL says the trade, so every door is a link a user can keep, and the back button works between them. */
 const BY_PATH: Record<string, EquipmentDiscipline> = {
   led: 'Led',
-  video: 'Video',
   sound: 'Sound',
   light: 'Light',
   truss: 'Truss',
@@ -23,7 +22,7 @@ const BY_PATH: Record<string, EquipmentDiscipline> = {
 export const DESIGN_PATHS = Object.keys(BY_PATH);
 
 /**
- * One design screen per trade, behind six doors in the menu. LED keeps its own designer - a wall is drawn, and
+ * One design screen per trade, behind five doors in the menu. LED keeps its own designer - a wall is drawn, and
  * the server answers with panels, circuits and processors. The other four are chosen rather than drawn, so they
  * share one list. Both write into the same job, which is what the power, stock, 3D and quote screens read.
  */
@@ -34,6 +33,11 @@ export function DesignPage() {
   const discipline = path ? BY_PATH[path] : undefined;
   const { job, addLine, updateLine, removeLine } = useDraftJob();
   const [transferOpen, setTransferOpen] = useState(false);
+
+  // Video is not a door of its own any more: its gear is chosen on the LED screen, beside the walls it serves.
+  if (path === 'video') {
+    return <Navigate to="/draft/design/led#video" replace />;
+  }
 
   if (!discipline) {
     return <Navigate to="/draft/design/led" replace />;
