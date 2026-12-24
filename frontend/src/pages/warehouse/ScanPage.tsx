@@ -304,7 +304,15 @@ export function ScanPage() {
               ]}
             />
             <div style={{ flex: '1 1 360px' }}>
-              <ScanInput ref={inputRef} autoFocus disabled={scan.isPending} onScan={(code) => scan.mutate({ code })} />
+              {/* Continuous: the camera stays open for the next label, so every result is repeated inside it. */}
+              <ScanInput
+                ref={inputRef}
+                autoFocus
+                mode="continuous"
+                feedback={last}
+                disabled={scan.isPending}
+                onScan={(code) => scan.mutate({ code })}
+              />
             </div>
             <div style={{ flex: '0 1 240px', minWidth: 180 }}>
               <Progress
