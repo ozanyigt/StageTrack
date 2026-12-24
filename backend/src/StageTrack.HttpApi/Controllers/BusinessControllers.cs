@@ -26,15 +26,15 @@ public class CustomersController(ICustomerAppService appService) : ControllerBas
 
     [HttpPost]
     [Authorize(StageTrackPermissions.Customers.Manage)]
-    public Task<CustomerDto> CreateAsync(CreateUpdateCustomerDto input) => appService.CreateAsync(input);
+    public Task<CustomerDto> CreateAsync(CreateUpdateCustomerInput input) => appService.CreateAsync(input);
 
     [HttpPut("{id:guid}")]
     [Authorize(StageTrackPermissions.Customers.Manage)]
-    public Task<CustomerDto> UpdateAsync(Guid id, CreateUpdateCustomerDto input) => appService.UpdateAsync(id, input);
+    public Task<CustomerDto> UpdateAsync(Guid id, CreateUpdateCustomerInput input) => appService.UpdateAsync(id, input);
 
     [HttpPost("import")]
     [Authorize(StageTrackPermissions.Customers.Manage)]
-    public Task<ImportResultDto> ImportAsync(List<CustomerImportRow> rows) => appService.ImportAsync(rows);
+    public Task<ImportResultDto> ImportAsync(List<CustomerImportInput> rows) => appService.ImportAsync(rows);
 
     [HttpDelete("{id:guid}")]
     [Authorize(StageTrackPermissions.Customers.Manage)]
@@ -58,17 +58,17 @@ public class ProjectsController(IProjectAppService appService) : ControllerBase
 
     [HttpPost]
     [Authorize(StageTrackPermissions.Projects.Manage)]
-    public Task<ProjectDto> CreateAsync(CreateUpdateProjectDto input) => appService.CreateAsync(input);
+    public Task<ProjectDto> CreateAsync(CreateUpdateProjectInput input) => appService.CreateAsync(input);
 
     [HttpPut("{id:guid}")]
     [Authorize(StageTrackPermissions.Projects.Manage)]
-    public Task<ProjectDto> UpdateAsync(Guid id, CreateUpdateProjectDto input) => appService.UpdateAsync(id, input);
+    public Task<ProjectDto> UpdateAsync(Guid id, CreateUpdateProjectInput input) => appService.UpdateAsync(id, input);
 
     [HttpDelete("{id:guid}")]
     [Authorize(StageTrackPermissions.Projects.Manage)]
     public Task DeleteAsync(Guid id) => appService.DeleteAsync(id);
 
-    [HttpPost("{id:guid}/status")]
+    [HttpPut("{id:guid}/status")]
     [Authorize(StageTrackPermissions.Projects.ChangeStatus)]
     public Task<ProjectDto> ChangeStatusAsync(Guid id, ChangeProjectStatusInput input) => appService.ChangeStatusAsync(id, input);
 
@@ -138,15 +138,20 @@ public class WarehouseController(IWarehouseAppService appService) : ControllerBa
     [Authorize(StageTrackPermissions.Warehouse.Scan)]
     public Task<ScanResultDto> ScanAsync(ScanInput input) => appService.ScanAsync(input);
 
-    [HttpGet("scan-sheet/{projectId:guid}")]
+    [HttpGet("projects/{projectId:guid}/scan-sheet")]
     public Task<ScanSheetDto> GetScanSheetAsync(Guid projectId) => appService.GetScanSheetAsync(projectId);
 
-    [HttpPost("projects/{projectId:guid}/status")]
+    /// <summary>
+    /// The same field as PUT /api/projects/{id}/status, deliberately a second route: the warehouse may set only
+    /// the statuses its work produces, with the scan permission rather than the project one, and it gets the
+    /// refreshed scan sheet back instead of the project.
+    /// </summary>
+    [HttpPut("projects/{projectId:guid}/status")]
     [Authorize(StageTrackPermissions.Warehouse.Scan)]
     public Task<ScanSheetDto> SetProjectStatusAsync(Guid projectId, SetWarehouseProjectStatusInput input) =>
         appService.SetProjectStatusAsync(projectId, input);
 
-    [HttpGet("packing-list/{projectId:guid}")]
+    [HttpGet("projects/{projectId:guid}/packing-list")]
     public Task<PackingListDto> GetPackingListAsync(Guid projectId) => appService.GetPackingListAsync(projectId);
 
     [HttpGet("board")]
@@ -169,11 +174,11 @@ public class RentalFactorProfilesController(IRentalFactorProfileAppService appSe
 
     [HttpPost]
     [Authorize(StageTrackPermissions.Settings.RentalFactors)]
-    public Task<RentalFactorProfileDto> CreateAsync(CreateUpdateRentalFactorProfileDto input) => appService.CreateAsync(input);
+    public Task<RentalFactorProfileDto> CreateAsync(CreateUpdateRentalFactorProfileInput input) => appService.CreateAsync(input);
 
     [HttpPut("{id:guid}")]
     [Authorize(StageTrackPermissions.Settings.RentalFactors)]
-    public Task<RentalFactorProfileDto> UpdateAsync(Guid id, CreateUpdateRentalFactorProfileDto input) => appService.UpdateAsync(id, input);
+    public Task<RentalFactorProfileDto> UpdateAsync(Guid id, CreateUpdateRentalFactorProfileInput input) => appService.UpdateAsync(id, input);
 
     [HttpDelete("{id:guid}")]
     [Authorize(StageTrackPermissions.Settings.RentalFactors)]
@@ -212,7 +217,7 @@ public class QuotesController(IQuoteAppService appService) : ControllerBase
     [Authorize(StageTrackPermissions.Quotes.Manage)]
     public Task<QuoteDto> RemoveLineAsync(Guid id, Guid lineId) => appService.RemoveLineAsync(id, lineId);
 
-    [HttpPost("{id:guid}/status")]
+    [HttpPut("{id:guid}/status")]
     [Authorize(StageTrackPermissions.Quotes.Manage)]
     public Task<QuoteDto> ChangeStatusAsync(Guid id, ChangeQuoteStatusInput input) => appService.ChangeStatusAsync(id, input);
 

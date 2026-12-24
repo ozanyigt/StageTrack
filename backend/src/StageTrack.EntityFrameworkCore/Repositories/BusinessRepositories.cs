@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using StageTrack.Customers;
 using StageTrack.EntityFrameworkCore;
 using StageTrack.Pricing;
@@ -92,9 +92,20 @@ public class ProjectRepository(StageTrackDbContext dbContext) : EfRepository<Pro
     public Task<long> GetCountAsync(ProjectFilter filter, CancellationToken cancellationToken = default) =>
         ApplyFilter(DbSet, filter).LongCountAsync(cancellationToken);
 
-    public async Task<bool> IsEquipmentUsedInHistoryAsync(Guid equipmentId, CancellationToken cancellationToken = default) =>
-        await DbContext.Projects.IgnoreQueryFilters().AnyAsync(p => p.Equipment.Any(e => e.EquipmentId == equipmentId), cancellationToken) ||
-        await DbContext.Quotes.IgnoreQueryFilters().AnyAsync(q => q.Lines.Any(l => l.EquipmentId == equipmentId), cancellationToken);
+    /// <summary>
+    /// Has this equipment ever been planned or quoted - including on jobs since deleted? That is the question a
+    /// hard delete has to ask, so the soft-delete filter is bypassed on purpose. The company filter is not: the
+    /// equipment belongs to one firm, and scanning every other firm's history to answer about it is both
+    /// needless and a full scan of the two largest tables.
+    /// </summary>
+    public async Task<bool> IsEquipmentUsedInHistoryAsync(Guid equipmentId, CancellationToken cancellationToken = default)
+    {
+        var companyId = DbContext.CurrentCompanyId;
+        return await DbContext.Projects.IgnoreQueryFilters()
+                   .AnyAsync(p => p.CompanyId == companyId && p.Equipment.Any(e => e.EquipmentId == equipmentId), cancellationToken)
+               || await DbContext.Quotes.IgnoreQueryFilters()
+                   .AnyAsync(q => q.CompanyId == companyId && q.Lines.Any(l => l.EquipmentId == equipmentId), cancellationToken);
+    }
 
     public Task<bool> IsEquipmentPlannedOnActiveProjectsAsync(Guid equipmentId, CancellationToken cancellationToken = default)
     {
@@ -132,7 +143,7 @@ public class ProjectRepository(StageTrackDbContext dbContext) : EfRepository<Pro
         {
             var text = filter.Text.Trim();
             var isNumber = int.TryParse(text, out var number);
-            query = query.Where(p => p.Name.Contains(text) || (p.Venue != null && p.Venue.Contains(text)) || (isNumber && p.Number == number));
+            query = query.Where(p => p.Name.Contains(text) || (p.VenueName != null && p.VenueName.Contains(text)) || (isNumber && p.Number == number));
         }
 
         if (filter.Statuses is { Count: > 0 })
@@ -175,13 +186,13 @@ public class WarehouseMovementRepository(StageTrackDbContext dbContext) : EfRepo
     public async Task<List<ProjectEquipmentBalance>> GetBalancesAsync(Guid projectId, CancellationToken cancellationToken = default)
     {
         var rows = await DbSet
-            .Where(m => m.ProjectId == projectId && (m.Action == MovementAction.CheckOut || m.Action == MovementAction.CheckIn))
+            .Where(m => m.ProjectId == projectId && (m.Action == MovementAction.CheckedOut || m.Action == MovementAction.CheckedIn))
             .GroupBy(m => m.EquipmentId)
             .Select(g => new
             {
                 EquipmentId = g.Key,
-                Out = g.Sum(m => m.Action == MovementAction.CheckOut ? m.Quantity : 0),
-                In = g.Sum(m => m.Action == MovementAction.CheckIn ? m.Quantity : 0)
+                Out = g.Sum(m => m.Action == MovementAction.CheckedOut ? m.Quantity : 0),
+                In = g.Sum(m => m.Action == MovementAction.CheckedIn ? m.Quantity : 0)
             })
             .ToListAsync(cancellationToken);
 
@@ -216,6 +227,43 @@ public class WarehouseMovementRepository(StageTrackDbContext dbContext) : EfRepo
 
     public Task<long> GetCountAsync(MovementFilter filter, CancellationToken cancellationToken = default) =>
         ApplyFilter(filter).LongCountAsync(cancellationToken);
+
+    public async Task<bool> IsOutOnProjectAsync(Guid equipmentId, CancellationToken cancellationToken = default)
+    {
+        var perProject = await DbSet
+            .Where(m => m.EquipmentId == equipmentId && m.ProjectId != null
+                        && (m.Action == MovementAction.CheckedOut || m.Action == MovementAction.CheckedIn))
+            .GroupBy(m => m.ProjectId)
+            .Select(g => g.Sum(m => m.Action == MovementAction.CheckedOut ? m.Quantity : -m.Quantity))
+            .ToListAsync(cancellationToken);
+
+        return perProject.Any(balance => balance > 0);
+    }
+
+    public Task<List<UnitMovementRow>> GetUnitHistoryAsync(Guid unitId, CancellationToken cancellationToken = default) =>
+        (from movement in DbSet.Where(m => m.UnitId == unitId)
+         join project in DbContext.Projects on movement.ProjectId equals project.Id into projects
+         from project in projects.DefaultIfEmpty()
+         join customer in DbContext.Customers on project.CustomerId equals customer.Id into customers
+         from customer in customers.DefaultIfEmpty()
+         join user in DbContext.Users on movement.UserId equals user.Id into users
+         from user in users.DefaultIfEmpty()
+         orderby movement.CreationTime
+         select new UnitMovementRow(
+             movement.Id,
+             movement.CreationTime,
+             movement.Action,
+             movement.ProjectId,
+             project != null ? project.Number : null,
+             project != null ? project.Name : null,
+             customer != null ? customer.Name : null,
+             project != null ? project.Status : null,
+             project != null ? project.PlanStart : null,
+             project != null ? project.PlanEnd : null,
+             user != null ? user.FullName : null,
+             movement.Note))
+        .AsNoTracking()
+        .ToListAsync(cancellationToken);
 
     private IQueryable<WarehouseMovement> ApplyFilter(MovementFilter filter)
     {

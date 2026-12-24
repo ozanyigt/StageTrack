@@ -1,4 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using StageTrack.Projects;
+using StageTrack.Warehouse;
 using StageTrack.Dtos;
 
 namespace StageTrack.Inventory;
@@ -18,7 +20,7 @@ public class EquipmentFolderDto
     public EquipmentDiscipline? EffectiveDiscipline { get; set; }
 }
 
-public class CreateUpdateEquipmentFolderDto
+public class CreateUpdateEquipmentFolderInput
 {
     [Required, StringLength(EquipmentFolderConsts.MaxNameLength)]
     public string Name { get; set; } = null!;
@@ -150,7 +152,20 @@ public class GetEquipmentListInput : PagedRequestDto
     public EquipmentDiscipline? Discipline { get; set; }
 }
 
-public class CreateUpdateEquipmentDto
+/// <summary>
+/// Moving several products into one folder at once. The folder is also what gives a product its trade, so this
+/// is how a firm classifies forty products in one go instead of opening forty cards.
+/// </summary>
+public class MoveEquipmentInput
+{
+    [Required]
+    public List<Guid> Ids { get; set; } = [];
+
+    /// <summary>null puts them at the root, outside every folder.</summary>
+    public Guid? FolderId { get; set; }
+}
+
+public class CreateUpdateEquipmentInput
 {
     [Required, StringLength(EquipmentConsts.MaxCodeLength)]
     public string Code { get; set; } = null!;
@@ -248,6 +263,125 @@ public class EquipmentLookupDto
     public decimal? RentalPrice { get; set; }
 }
 
+/// <summary>One line of what is in a case: a named device, or a count of something.</summary>
+public class CaseContentDto
+{
+    public Guid Id { get; set; }
+    public Guid EquipmentId { get; set; }
+    public string EquipmentCode { get; set; } = null!;
+    public string EquipmentName { get; set; } = null!;
+    public Guid? UnitId { get; set; }
+    public string? UnitInternalRef { get; set; }
+    public string? UnitSerialNumber { get; set; }
+    public int Quantity { get; set; }
+    public int SortOrder { get; set; }
+
+    /// <summary>Weight of one piece; null when nobody entered one.</summary>
+    public decimal? WeightKg { get; set; }
+}
+
+/// <summary>What is in a case and what it adds up to, as the case page shows it.</summary>
+public class CaseContentsDto
+{
+    public Guid CaseEquipmentId { get; set; }
+    public List<CaseContentDto> Lines { get; set; } = [];
+    public int ItemCount { get; set; }
+    public decimal? EmptyWeightKg { get; set; }
+
+    /// <summary>Empty weight plus everything inside; a lower bound when <see cref="UnknownWeightCount"/> is not zero.</summary>
+    public decimal LoadedWeightKg { get; set; }
+
+    /// <summary>Content lines whose equipment has no weight entered, so the loaded weight is "at least".</summary>
+    public int UnknownWeightCount { get; set; }
+
+    /// <summary>Catalogue price of the contents; shown as information, never as the case's own price.</summary>
+    public decimal? ContentPriceTotal { get; set; }
+}
+
+public class AddCaseContentInput
+{
+    [Required]
+    public Guid EquipmentId { get; set; }
+
+    /// <summary>Required for serial-tracked equipment: which device goes in.</summary>
+    public Guid? UnitId { get; set; }
+
+    [Range(1, 10_000)]
+    public int Quantity { get; set; } = 1;
+}
+
+/// <summary>A label read at an open case: a handheld scanner, the camera, or a code typed by hand.</summary>
+public class CaseScanInput
+{
+    [Required]
+    public string Code { get; set; } = null!;
+
+    /// <summary>Answer to "it is in another case - take it out and put it here?".</summary>
+    public bool MoveFromOtherCase { get; set; }
+}
+
+/// <summary>What one scan at the case did, said in the words the screen needs.</summary>
+public class CaseScanResultDto
+{
+    public CaseScanOutcome Outcome { get; set; }
+    public string EquipmentCode { get; set; } = null!;
+    public string EquipmentName { get; set; } = null!;
+    public string? UnitInternalRef { get; set; }
+
+    /// <summary>The case it has to be taken out of first; set when the outcome is a question.</summary>
+    public string? OtherCaseName { get; set; }
+
+    /// <summary>How many of this line are in the box now.</summary>
+    public int Quantity { get; set; }
+
+    /// <summary>The whole content after the scan; null while the question is unanswered.</summary>
+    public CaseContentsDto? Contents { get; set; }
+}
+
+public class SetCaseContentQuantityInput
+{
+    [Range(1, 10_000)]
+    public int Quantity { get; set; } = 1;
+}
+
+/// <summary>A device offered to a case, with the reason it may not be free.</summary>
+public class CaseUnitOptionDto
+{
+    public Guid UnitId { get; set; }
+    public string InternalRef { get; set; } = null!;
+    public string? SerialNumber { get; set; }
+    public UnitStatus Status { get; set; }
+    public string? StockLocationName { get; set; }
+
+    /// <summary>The case this device already sits in, if any.</summary>
+    public string? InCaseName { get; set; }
+
+    /// <summary>The job it is out on, if any.</summary>
+    public string? OnProjectName { get; set; }
+
+    public bool IsAvailable { get; set; }
+}
+
+/// <summary>One scan under a job row of the device's working life.</summary>
+public sealed record UnitJobScanDto(Guid Id, DateTime At, MovementAction Action, string? UserName, string? Note);
+
+/// <summary>A device's stay on one job, as the serial number page shows it.</summary>
+public sealed record UnitJobDto(
+    Guid ProjectId,
+    int? ProjectNumber,
+    string? ProjectName,
+    string? CustomerName,
+    ProjectStatus? ProjectStatus,
+    DateTime? PlanStart,
+    DateTime? PlanEnd,
+    DateTime? OutAt,
+    string? OutBy,
+    DateTime? InAt,
+    string? InBy,
+    int Days,
+    UnitJobState State,
+    IReadOnlyList<UnitJobScanDto> Scans);
+
 public class GetAvailabilityInput
 {
     [Required, MinLength(1)]
@@ -310,7 +444,7 @@ public class GetEquipmentUnitListInput : PagedRequestDto
     public bool IncludeArchived { get; set; }
 }
 
-public class CreateEquipmentUnitDto
+public class CreateEquipmentUnitInput
 {
     [Required]
     public Guid EquipmentId { get; set; }
@@ -335,7 +469,7 @@ public class CreateEquipmentUnitDto
     public string? LabelCode { get; set; }
 }
 
-public class UpdateEquipmentUnitDto
+public class UpdateEquipmentUnitInput
 {
     [Required, StringLength(EquipmentUnitConsts.MaxInternalRefLength)]
     public string InternalRef { get; set; } = null!;
@@ -392,7 +526,7 @@ public class AssignLabelInput
     [Required, StringLength(EquipmentLabelConsts.MaxCodeLength)]
     public string Code { get; set; } = null!;
 
-    public LabelType Type { get; set; } = LabelType.RentmanQr;
+    public LabelType Type { get; set; } = LabelType.ImportedQr;
     public Guid? EquipmentId { get; set; }
     public Guid? UnitId { get; set; }
 }
@@ -457,7 +591,7 @@ public class LabelTemplateDto
     public bool IsDefault { get; set; }
 }
 
-public class CreateUpdateLabelTemplateDto
+public class CreateUpdateLabelTemplateInput
 {
     [Required, StringLength(128)]
     public string Name { get; set; } = null!;
@@ -486,7 +620,7 @@ public class StockLocationDto
     public bool IsActive { get; set; }
 }
 
-public class CreateUpdateStockLocationDto
+public class CreateUpdateStockLocationInput
 {
     [Required, StringLength(StockLocationConsts.MaxNameLength)]
     public string Name { get; set; } = null!;

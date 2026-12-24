@@ -10,7 +10,7 @@ public class ProjectListItemDto
     public string Name { get; set; } = null!;
     public Guid? CustomerId { get; set; }
     public string? CustomerName { get; set; }
-    public string? Venue { get; set; }
+    public string? VenueName { get; set; }
     public DateTime PlanStart { get; set; }
     public DateTime PlanEnd { get; set; }
     public DateTime? UseStart { get; set; }
@@ -118,15 +118,15 @@ public class GetProjectListInput : PagedRequestDto
     public Guid? CustomerId { get; set; }
 }
 
-public class CreateUpdateProjectDto
+public class CreateUpdateProjectInput
 {
     [Required, StringLength(ProjectConsts.MaxNameLength)]
     public string Name { get; set; } = null!;
 
     public Guid? CustomerId { get; set; }
 
-    [StringLength(ProjectConsts.MaxVenueLength)]
-    public string? Venue { get; set; }
+    [StringLength(ProjectConsts.MaxVenueNameLength)]
+    public string? VenueName { get; set; }
 
     public DateTime PlanStart { get; set; }
     public DateTime PlanEnd { get; set; }
@@ -222,7 +222,7 @@ public class PackingSlipDto
     public int ProjectNumber { get; set; }
     public string ProjectName { get; set; } = null!;
     public string? CustomerName { get; set; }
-    public string? Venue { get; set; }
+    public string? VenueName { get; set; }
     public string? AccountManagerName { get; set; }
     public string? PaymentTerms { get; set; }
     public DateTime PlanStart { get; set; }
@@ -274,9 +274,9 @@ public interface IProjectAppService
 
     Task<PackingSlipDto> GetPackingSlipAsync(Guid id);
 
-    Task<ProjectDto> CreateAsync(CreateUpdateProjectDto input);
+    Task<ProjectDto> CreateAsync(CreateUpdateProjectInput input);
 
-    Task<ProjectDto> UpdateAsync(Guid id, CreateUpdateProjectDto input);
+    Task<ProjectDto> UpdateAsync(Guid id, CreateUpdateProjectInput input);
 
     Task DeleteAsync(Guid id);
 

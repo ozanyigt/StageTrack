@@ -16,6 +16,11 @@
     "yes": "Evet",
     "selectDate": "Tarih seçin"
   },
+  "table": {
+    "columns": "Sütunlar",
+    "columnsHint": "Göstermek istediklerinizi işaretleyin; tutamaçtan sürükleyerek sırayı değiştirin.",
+    "resetColumns": "Varsayılana dön"
+  },
   "validation": {
     "required": "Bu alan zorunludur",
     "invalid": "Geçersiz değer",
@@ -48,7 +53,6 @@
     "calendar": "Takvim",
     "warehouse": "Depo",
     "warehouseBoard": "Depo panosu",
-    "scan": "Okutma",
     "movements": "Hareket kaydı",
     "projects": "Projeler",
     "quotes": "Teklifler",
@@ -75,11 +79,11 @@
     "ledSimulation": "Simülasyon",
     "ledStage": "3D sahne",
     "quoteDraft": "Teklif Taslağı Hazırla",
-    "designLed": "LED tasarımı",
-    "designSound": "Ses tasarımı",
-    "designLight": "Işık tasarımı",
-    "designTruss": "Truss tasarımı",
-    "designScaff": "Scaff tasarımı",
+    "designLed": "LED",
+    "designSound": "Ses",
+    "designLight": "Işık",
+    "designTruss": "Truss",
+    "designScaff": "Scaff",
     "totalPower": "Toplam güç"
   },
   "dashboard": {
@@ -264,7 +268,8 @@
     "capacityHint": "Truss kesitinin nokta yükü, motorun kapasitesi",
     "rentalOrSale": "Kiralık / Satılık",
     "emptyWeightKg": "Boş ağırlık (kg)",
-    "importLabelCode": "QR / RFID kodu"
+    "importLabelCode": "QR / RFID kodu",
+    "discipline": "Dal"
   },
   "units": {
     "title": "Cihazlar (seri numaraları)",
@@ -298,7 +303,8 @@
     "addTitle": "{{target}} için etiket ekle",
     "addHint": "Eski sisteminizde kullandığınız barkodu/QR etiketi okutun; etiket bu kayda bağlanır ve olduğu gibi kullanılmaya devam eder.",
     "showQr": "QR göster",
-    "none": "Bu kayıtta etiket yok"
+    "none": "Bu kayıtta etiket yok",
+    "unitHint": "Seri takipli ekipmanda etiket her cihaza ayrı bağlanır."
   },
   "quotes": {
     "title": "Teklifler",
@@ -344,7 +350,7 @@
     "currentFactor": "Uygulanan",
     "factorSummary": "{{days}} gün → ×{{factor}}",
     "discountPercent": "Genel iskonto %",
-    "vatRate": "KDV %",
+    "vatPercent": "KDV %",
     "saveAndRecalculate": "Kaydet ve yeniden hesapla",
     "recalculated": "Teklif yeniden hesaplandı",
     "subtotal": "Ara toplam",
@@ -439,7 +445,7 @@
   "enums": {
     "projectStatus": {
       "Draft": "Taslak",
-      "Pending": "Opsiyonlu",
+      "Pending": "Onay bekleyen",
       "Confirmed": "Onaylı",
       "Prepped": "Hazırlandı",
       "OnLocation": "Sahada",
@@ -462,7 +468,8 @@
     "equipmentType": {
       "Physical": "Kiralık ekipman",
       "Consumable": "Sarf malzeme",
-      "Sale": "Satış ürünü"
+      "ForSale": "Satış ürünü",
+      "Case": "Case (kutu)"
     },
     "labelType": {
       "RentmanQr": "QR etiketi",
@@ -472,15 +479,15 @@
     },
     "stockLocationType": {
       "Warehouse": "Depo",
-      "StorageLocation": "Ara depo"
+      "Storage": "Ara depo"
     },
     "movementAction": {
-      "CheckOut": "Çıkış",
-      "CheckIn": "Dönüş",
+      "CheckedOut": "Çıkış",
+      "CheckedIn": "Dönüş",
       "LabelAssigned": "Etiket bağlandı",
       "ProjectStatusChanged": "Durum değişti",
-      "TransferOut": "Transfer (çıkış)",
-      "TransferIn": "Transfer (giriş)"
+      "TransferredOut": "Transfer (çıkış)",
+      "TransferredIn": "Transfer (giriş)"
     },
     "quoteLineType": {
       "Equipment": "Ekipman",
@@ -552,15 +559,27 @@
       "Flown": "Asılı"
     },
     "ledStageCarrier": {
-      "Scaff": "Scaff kule",
+      "Scaffold": "Scaff kule",
       "LedFrame": "LED demiri"
     },
     "equipmentDiscipline": {
       "Led": "LED",
+      "Video": "Video",
       "Sound": "Ses",
       "Light": "Işık",
       "Truss": "Truss",
-      "Scaff": "Scaff"
+      "Scaffold": "Scaff"
+    },
+    "unitJobState": {
+      "Out": "Sahada",
+      "Returned": "Döndü",
+      "Overdue": "Gecikmiş"
+    },
+    "caseSkipReason": {
+      "OnAnotherProject": "başka işte",
+      "NotAvailable": "depoda değil",
+      "NotOut": "case ile çıkmamış",
+      "AlreadyOut": "zaten çıkmış"
     }
   },
   "errors": {
@@ -570,7 +589,8 @@
       "Unauthorized": "Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.",
       "Forbidden": "Bu işlem için yetkiniz yok.",
       "Unexpected": "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.",
-      "Network": "Sunucuya ulaşılamadı. Bağlantınızı kontrol edin."
+      "Network": "Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.",
+      "ModuleLoad": "Bu işlem için gereken bileşen yüklenemedi. Sayfayı yenileyip tekrar deneyin."
     },
     "Account": {
       "InvalidCredentials": "Kullanıcı adı veya şifre hatalı.",
@@ -638,7 +658,7 @@
       "NotEditable": "\"{{status}}\" durumundaki teklifler değiştirilemez. Revize edin.",
       "ProjectHasNoDates": "Teklif oluşturmadan önce projenin kullanım tarihlerini girin.",
       "InvalidDiscount": "İskonto 0 ile 100 arasında olmalıdır.",
-      "InvalidVatRate": "KDV oranı 0 ile 100 arasında olmalıdır.",
+      "InvalidVatPercent": "KDV oranı 0 ile 100 arasında olmalıdır.",
       "LineNotFound": "Teklif satırı bulunamadı.",
       "InvalidStatusTransition": "Teklif durumu \"{{from}}\" durumundan \"{{to}}\" durumuna geçemez.",
       "HasNoLines": "Teklifi göndermeden önce en az bir satır ekleyin.",
@@ -744,12 +764,23 @@
       "JobSection": "LED ekranları",
       "NoWarehouse": "Depo atanmamış"
     },
-    "SitePlan": {
-      "TooManyItems": "Bir plana en fazla {{limit}} nesne konabilir.",
-      "ItemNeedsEquipmentOrLabel": "Nesne ya bir ekipman olmalı ya da bir adı bulunmalı.",
-      "ZoneInvalidShape": "Şekil için en az {{needed}} köşe gerekir.",
-      "AlreadyExists": "Bu işin zaten bir saha planı var.",
-      "VenueNotSet": "Önce mekân ölçülerini girin."
+    "ProjectVenue": {
+      "RoomNotSet": "Önce mekân ölçülerini girin."
+    },
+    "Case": {
+      "NotACase": "Bu ekipman bir case değil.",
+      "NotEmpty": "Önce case içeriğini boşaltın ({{code}}).",
+      "HasUnits": "Cihazı olan ekipman case yapılamaz ({{code}}).",
+      "HasDefaultContent": "Varsayılan içeriği olan ekipman case yapılamaz ({{code}}).",
+      "InsideCase": "Case içine case konamaz ({{code}}).",
+      "NeedsUnit": "Seri takipli ekipmanda cihaz seçin ({{code}}).",
+      "UnitMismatch": "Bu cihaz seçilen ekipmana ait değil ({{unit}}).",
+      "UnitTaken": "{{unit}} zaten {{case}} içinde.",
+      "UnitQuantityFixed": "Cihaz satırının adedi değiştirilemez.",
+      "IsOut": "Case sahada ({{code}}); dönünce düzenleyebilirsiniz.",
+      "UnitOnProject": "{{unit}} şu anda işte: {{project}}.",
+      "UnitNotAvailable": "{{unit}} depoda değil (durum: {{status}}).",
+      "UnitAlreadyHere": "{{unit}} zaten bu case’in içinde."
     }
   },
   "roles": {
@@ -816,7 +847,7 @@
     "Identity": "Kullanıcı yönetimi",
     "Maintenance": "Bakım",
     "Suppliers": "Tedarikçiler",
-    "Led": "LED"
+    "Design": "Tasarım"
   },
   "permissions": {
     "Equipment": "Ekipmanı görüntüleme",
@@ -846,11 +877,11 @@
     "Settings_LabelTemplates": "Etiket şablonlarını yönetme",
     "Equipment_Delete": "Ekipman silme (işlem kaydına yazılır)",
     "Settings_AuditLog": "İşlem kaydını görüntüleme",
-    "Led": "LED modülü",
-    "Led_Manage": "LED teknik verisini düzenle",
-    "Led_Design": "Pixel Map, simülasyon ve 3D sahne",
-    "Led_Transport": "Yükleme planı ve araçlar",
-    "Led_Quote": "Hesabı teklife aktar"
+    "Design": "Tasarım modülü",
+    "Design_Manage": "Teknik veriyi düzenle",
+    "Design_Draft": "Taslak ekranları: Pixel Map, simülasyon ve 3D sahne",
+    "Design_Transport": "Yükleme planı ve araçlar",
+    "Design_Quote": "Hesabı teklife aktar"
   },
   "excel": {
     "export": "Excel",
@@ -1262,7 +1293,7 @@
     "locationName": "Lokasyon adı",
     "locationCode": "Kod",
     "currency": "Para birimi",
-    "vatRate": "KDV %",
+    "vatPercent": "KDV %",
     "country": "Ülke kodu",
     "rentmanWorkspace": "Etiket çalışma alanı no (cmpID)",
     "rentmanWorkspaceHint": "Cihazların üzerindeki mevcut QR etiketlerinde yazan cmpID değeri. Bilinmiyorsa boş bırakın.",
@@ -1290,7 +1321,7 @@
     "modulesHint": "Firmanın satın aldığı ek modüller. Firma içinde kimin kullanacağı rollerle belirlenir.",
     "noModules": "Ek modül yok",
     "module": {
-      "Led": "LED (ekran tasarımı ve hesap)"
+      "Design": "Tasarım (teklif taslağı ve hesap)"
     }
   },
   "subscriptionWarning": "Aboneliğiniz {{date}} tarihinde sona eriyor ({{count}} gün kaldı). Yenilemek için bizimle iletişime geçin.",
@@ -1303,8 +1334,6 @@
     "unitsFile": "Arşivlenen cihazlar"
   },
   "equipmentList": {
-    "columns": "Kolonlar",
-    "resetColumns": "Varsayılana dön",
     "more": "Diğer",
     "exportAll": "Tümünü Excel'e aktar",
     "exportSelected": "Excel'e aktar",
@@ -1343,7 +1372,14 @@
     "generate": "Oluştur",
     "docTitle": "{{code}} · Etiketler ({{count}})",
     "docTitleMany": "Etiketler ({{count}})",
-    "closeAll": "Tümünü kapat"
+    "closeAll": "Tümünü kapat",
+    "pickAll": "Tümü",
+    "pickNone": "Hiçbiri",
+    "pickUnlabelled": "Sadece etiketsizler",
+    "hasLabel": "Etiketi var",
+    "noLabel": "Etiketsiz",
+    "onProject": "{{number}} projesinde",
+    "retired": "Arşiv ve kayıp ({{count}})"
   },
   "equipmentQuote": {
     "showInQuotes": "Teklifte göster",
@@ -1447,7 +1483,18 @@
     "confirmNotPlanned": "teklifte yok.",
     "confirmOverPlanned": "planlanan adetten fazla okutuluyor.",
     "confirmYes": "Evet, ekle",
-    "addedToExtras": "\"Eklenen ürünler\" bölümüne eklendi"
+    "addedToExtras": "\"Eklenen ürünler\" bölümüne eklendi",
+    "confirmTakeOutOfCase": "{{unit}} şu anda {{case}} içinde. Case’ten çıkarıp tek başına okutayım mı?",
+    "takeOutYes": "Çıkar ve okut",
+    "confirmPartialTitle": "Case eksik çıkacak",
+    "confirmPartial": "{{total}} kalemden {{count}} tanesi çıkamıyor. Kalanla çıkalım mı?",
+    "partialYes": "Kalanla çıkar",
+    "caseOut": "{{count}} kalem case ile çıktı",
+    "caseIn": "{{count}} kalem case ile döndü",
+    "caseLeftBehind": "{{count}} kalem çıkamadı",
+    "caseMissing": "{{count}} kalem case’de değil",
+    "takenOutOfCase": "Case’ten çıkarıldı",
+    "insideCaseTitle": "Cihaz bir case içinde"
   },
   "led": {
     "inventoryTitle": "LED envanteri",
@@ -1474,15 +1521,15 @@
     "height": "Yükseklik",
     "pixelWidth": "Piksel (G)",
     "pixelHeight": "Piksel (Y)",
-    "wattMax": "Maksimum watt",
-    "wattAvg": "Ortalama watt",
+    "powerMaxW": "Maksimum watt",
+    "powerAvgW": "Ortalama watt",
     "wattHint": "Boş bırakılırsa güç hesabı yapılamaz.",
     "maxLink": "Maks. atlama",
     "avgLink": "Ort. atlama",
     "linkHint": "Bir 16A hatta bağlanabilen panel sayısı; boşsa akımdan hesaplanır.",
-    "angleMin": "Min. açı",
-    "angleMax": "Maks. açı",
-    "angleStep": "Açı adımı",
+    "angleMinDeg": "Min. açı",
+    "angleMaxDeg": "Maks. açı",
+    "angleStepDeg": "Açı adımı",
     "angleHint": "Yalnızca curve paneller için.",
     "transportKind": "Taşıma",
     "casePanelCount": "Case’teki adet",
@@ -1694,7 +1741,18 @@
         "Scaff": "Scaff · {{m}} m",
         "Flown": "Truss · {{m}} m"
       }
-    }
+    },
+    "widthPanels": "Genişlik (panel)",
+    "heightPanels": "Yükseklik (panel)",
+    "widthM": "Genişlik (m)",
+    "heightM": "Yükseklik (m)",
+    "area": "Alan",
+    "resolution": "Çözünürlük",
+    "noWeight": "ağırlık yok",
+    "totalPanels": "Toplam",
+    "nothingInJob": "İşte henüz ekran ya da video ekipmanı yok.",
+    "videoEquipment": "Video ekipmanı",
+    "videoEquipmentHint": "Switcher, media server, kablo… Sistem burada bir şey önermez."
   },
   "pixel": {
     "label": {
@@ -1709,14 +1767,22 @@
     "zoomOut": "Uzaklaştır",
     "tipHover": "Panel tipi",
     "addSideHint": "Aynı ekranı bu kenara ekle (Shift: seçim kalsın)",
+    "addSide": {
+      "top": "Üstte aynı ekranı ekle",
+      "right": "Sağda aynı ekranı ekle",
+      "bottom": "Altta aynı ekranı ekle",
+      "left": "Solda aynı ekranı ekle"
+    },
     "cut": {
       "tool": "Kırp",
       "hint": "Panel kırpma modu",
       "hintOn": "Panelleri tıklayın veya kutu çizin; sonra \"Kırp\"a basın.",
       "picked": "{{count}} panel seçili",
       "locked": "Bu özellik kapalı",
-      "all": "Ekranın tamamı kırpılamaz.",
-      "tooMany": "Çok fazla kırpma alanı oluştu."
+      "error": {
+        "all": "Ekranın tamamı kırpılamaz.",
+        "tooMany": "Çok fazla kırpma alanı oluştu."
+      }
     },
     "merge": {
       "tool": "Birleştir",
@@ -1737,6 +1803,18 @@
   "stage3d": {
     "audience": "Seyirci",
     "noWebgl": "Tarayıcınız 3D görüntülemeyi desteklemiyor.",
+    "dim": {
+      "width": "Genişlik {{value}}",
+      "height": "Yükseklik {{value}}",
+      "bottom": "Alt kot {{value}}",
+      "stageWidth": "Sahne genişliği {{value}}",
+      "stageDepth": "Sahne derinliği {{value}}"
+    },
+    "carrierLabel": {
+      "LedFrame": "LED demiri {{value}}",
+      "Scaffold": "İskele (Scaff) {{value}}",
+      "Flown": "Asılı {{value}}"
+    },
     "bom": {
       "basePlates": "Taban plakası",
       "diagonals": "Çapraz",
@@ -1924,5 +2002,60 @@
     "grid": "Izgara",
     "panels": "LED panel",
     "stageUp": "SAHNE"
+  },
+  "bulk": {
+    "move": "Klasöre taşı",
+    "moveTitle": "{{count}} ürünü klasöre taşı",
+    "moveHint": "Ürünler seçtiğiniz klasöre taşınır; adı, verisi ve cihazları değişmez. Dal klasörden geldiği için bu aynı zamanda dalı da belirler.",
+    "pickFolder": "Klasör seçin",
+    "moved": "{{count}} ürün taşındı.",
+    "willBeTrade": "Bu klasördeki ürünlerin dalı: {{trade}}",
+    "folderHasNoTrade": "Bu klasörün dalı yok.",
+    "folderHasNoTradeHint": "Ürünler taşınır ama hiçbir tasarım ekranında görünmez. Klasöre dal vermek için: Ekipman → klasör yöneticisi.",
+    "role": "LED rolü",
+    "roleTitle": "{{count}} ürüne LED rolü ata",
+    "applyRole": "Uygula",
+    "roleApplied": "{{count}} ürün {{role}} olarak kaydedildi.",
+    "sameValuesWarning": "Aşağıdaki değerler seçili ürünlerin hepsine aynı yazılır.",
+    "sameValuesHint": "Bu yüzden yalnız aynı modelden birden fazla kaydınız varsa kullanın. Farklı pitch’teki kabinleri birlikte işaretlerseniz hesaplar sessizce yanlış çıkar.",
+    "roleAfterHint": "Kalan teknik veriler (watt, kasa, açı, uyumlu işlemci) her ürünün kartındaki LED sekmesinden girilir."
+  },
+  "unitJobs": {
+    "tab": "İş geçmişi",
+    "empty": "Bu cihaz henüz hiçbir işe çıkmadı.",
+    "out": "Çıkış",
+    "in": "Dönüş",
+    "days": "Sahada (gün)",
+    "state": "Durum",
+    "scans": "Hareketler",
+    "by": "{{name}}"
+  },
+  "caseContent": {
+    "add": "İçeriğe ekle",
+    "empty": "Case boş. İçine konan cihazları buradan ekleyin.",
+    "items": "Kalem",
+    "emptyWeight": "Boş",
+    "loadedWeight": "Dolu",
+    "contentPrice": "İçerik toplamı",
+    "quantity": "Adet",
+    "weight": "Ağırlık",
+    "removeConfirm": "Bu kalem case içeriğinden çıkarılsın mı?",
+    "removed": "Kalem case'ten çıkarıldı",
+    "pickEquipment": "Ekipman arayın",
+    "pickUnit": "Hangi cihaz konuyor?",
+    "inCase": "{{name}} içinde",
+    "noUnits": "Bu ekipmanın cihazı yok.",
+    "noWeight": "ağırlık yok",
+    "atLeast": "en az {{weight}}",
+    "unknownWeight": "{{count}} kalemin ağırlığı girilmemiş",
+    "unknownWeightTitle": "Ağırlığı girilmemiş kalemler",
+    "scanHint": "Cihaz barkodunu okutun veya kodu yazın",
+    "scanAdded": "Case’e eklendi",
+    "scanIncreased": "Adet {{count}} oldu",
+    "scanAlreadyHere": "Bu cihaz zaten bu case’in içinde",
+    "moveTitle": "Cihaz başka bir case’de",
+    "moveQuestion": "{{unit}} şu anda {{case}} içinde. Oradan çıkarıp buraya ekle?",
+    "moveYes": "Çıkar ve buraya ekle",
+    "moved": "{{case}} içinden alındı"
   }
 }

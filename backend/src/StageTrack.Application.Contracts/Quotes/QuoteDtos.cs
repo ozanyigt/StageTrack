@@ -24,7 +24,7 @@ public class RentalFactorProfileDto
     public List<RentalFactorStepDto> Steps { get; set; } = [];
 }
 
-public class CreateUpdateRentalFactorProfileDto
+public class CreateUpdateRentalFactorProfileInput
 {
     [Required, StringLength(RentalFactorConsts.MaxNameLength)]
     public string Name { get; set; } = null!;
@@ -49,9 +49,9 @@ public interface IRentalFactorProfileAppService
 {
     Task<List<RentalFactorProfileDto>> GetListAsync();
 
-    Task<RentalFactorProfileDto> CreateAsync(CreateUpdateRentalFactorProfileDto input);
+    Task<RentalFactorProfileDto> CreateAsync(CreateUpdateRentalFactorProfileInput input);
 
-    Task<RentalFactorProfileDto> UpdateAsync(Guid id, CreateUpdateRentalFactorProfileDto input);
+    Task<RentalFactorProfileDto> UpdateAsync(Guid id, CreateUpdateRentalFactorProfileInput input);
 
     Task DeleteAsync(Guid id);
 
@@ -105,7 +105,7 @@ public class QuoteDto : QuoteListItemDto
     public int RentalDays { get; set; }
     public decimal Factor { get; set; }
     public decimal DiscountPercent { get; set; }
-    public decimal VatRate { get; set; }
+    public decimal VatPercent { get; set; }
     public string? Notes { get; set; }
     public decimal Subtotal { get; set; }
     public decimal DiscountAmount { get; set; }
@@ -114,7 +114,7 @@ public class QuoteDto : QuoteListItemDto
     public bool IsEditable { get; set; }
     public List<QuoteLineDto> Lines { get; set; } = [];
 
-    public string? Venue { get; set; }
+    public string? VenueName { get; set; }
     public DateTime? UseStart { get; set; }
     public DateTime? UseEnd { get; set; }
     public CustomerDto? Customer { get; set; }
@@ -159,7 +159,7 @@ public class QuoteJobDto
     public List<QuoteListItemDto> Quotes { get; set; } = [];
 }
 
-public class CreateQuoteJobInput : CreateUpdateProjectDto
+public class CreateQuoteJobInput : CreateUpdateProjectInput
 {
     public Guid? RentalFactorProfileId { get; set; }
 }
@@ -188,7 +188,7 @@ public class UpdateQuoteHeaderInput
     public decimal DiscountPercent { get; set; }
 
     [Range(0, 100)]
-    public decimal VatRate { get; set; }
+    public decimal VatPercent { get; set; }
 
     [StringLength(QuoteConsts.MaxNotesLength)]
     public string? Notes { get; set; }

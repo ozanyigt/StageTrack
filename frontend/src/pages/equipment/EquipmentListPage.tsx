@@ -1,49 +1,32 @@
-import { DeleteOutlined, DownOutlined, FileExcelOutlined, InboxOutlined, MoreOutlined, PlusOutlined, PrinterOutlined, UploadOutlined } from '@ant-design/icons';
-import { App, Button, Card, Checkbox, Dropdown, Flex, Input, Popover, Space, Table, Tag, Typography, theme, type TableColumnsType } from 'antd';
+import { BorderOuterOutlined, DeleteOutlined, DownOutlined, FileExcelOutlined, FolderOutlined, InboxOutlined, PlusOutlined, PrinterOutlined, UploadOutlined } from '@ant-design/icons';
+import { App, Button, Card, Dropdown, Flex, Input, Select, Space, Table, Tag, Typography, theme } from 'antd';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { equipmentApi, folderApi, unitApi } from '../../api/endpoints';
-import type { Equipment, EquipmentImportRow } from '../../api/types';
+import { EQUIPMENT_DISCIPLINES, type Equipment, type EquipmentDiscipline, type EquipmentImportInput } from '../../api/types';
 import { Permissions, useAuth } from '../../auth/AuthContext';
 import { ImportButton } from '../../components/ExcelButtons';
+import { useTableLayout } from '../../components/TableLayout';
 import { useLabelGenerator } from '../../components/LabelGenerator';
 import { UnitStatusTag } from '../../components/StatusTags';
 import { useErrorToast } from '../../utils/errors';
 import { exportToExcel, fetchAllPages, type ExcelColumn, type ImportField } from '../../utils/excel';
 import { formatDate, useFormat } from '../../utils/format';
 import { useDebounced } from '../../utils/useDebounced';
+import { TRADE_COLOR } from '../draft/stageProps';
+import { BulkLedRoleModal, MoveToFolderModal } from './BulkClassifyModals';
 import { EquipmentFormDrawer } from './EquipmentFormDrawer';
 
 const PAGE_SIZE = 25;
-const COLUMNS_KEY = 'stagetrack.equipmentColumns';
 
 const ALL_COLUMNS = [
-  'code', 'name', 'brand', 'model', 'folder', 'type', 'tracking', 'stock', 'price', 'weight', 'volume', 'dimensions', 'power',
+  'code', 'name', 'brand', 'model', 'folder', 'discipline', 'type', 'tracking', 'stock', 'price', 'weight', 'volume', 'dimensions', 'power',
   'country', 'showInQuotes', 'purchaseDate', 'warrantyEndDate', 'supplier', 'notes', 'containedIn',
 ] as const;
 type ColumnKey = (typeof ALL_COLUMNS)[number];
 const DEFAULT_COLUMNS: ColumnKey[] = ['code', 'name', 'brand', 'model', 'tracking', 'stock', 'price'];
-
-function readColumns(): ColumnKey[] {
-  try {
-    const raw = localStorage.getItem(COLUMNS_KEY);
-    const parsed = raw ? (JSON.parse(raw) as string[]) : null;
-    const valid = parsed?.filter((c): c is ColumnKey => (ALL_COLUMNS as readonly string[]).includes(c));
-    return valid && valid.length > 0 ? valid : DEFAULT_COLUMNS;
-  } catch {
-    return DEFAULT_COLUMNS;
-  }
-}
-
-function writeColumns(columns: ColumnKey[]) {
-  try {
-    localStorage.setItem(COLUMNS_KEY, JSON.stringify(columns));
-  } catch {
-    /* storage unavailable: the choice lasts for this page only */
-  }
-}
 
 interface ColumnDef {
   title: string;
@@ -70,9 +53,11 @@ export function EquipmentListPage() {
   const [page, setPage] = useState(1);
   const [pageFolder, setPageFolder] = useState(folderId);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [visible, setVisible] = useState<ColumnKey[]>(readColumns);
   const [selected, setSelected] = useState<Map<string, Equipment>>(new Map());
   const [exporting, setExporting] = useState(false);
+  const [trade, setTrade] = useState<EquipmentDiscipline | undefined>();
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [roleOpen, setRoleOpen] = useState(false);
   const search = useDebounced(text, 300);
   if (pageFolder !== folderId) {
     setPageFolder(folderId);
@@ -81,7 +66,7 @@ export function EquipmentListPage() {
 
   const folders = useQuery({ queryKey: ['folders'], queryFn: folderApi.list });
   const folderName = folders.data?.find((x) => x.id === folderId)?.name;
-  const filter = { folderId: folderId ?? undefined, includeSubfolders: true, text: search, isArchived: false };
+  const filter = { folderId: folderId ?? undefined, includeSubfolders: true, text: search, isArchived: false, discipline: trade };
   const list = useQuery({
     queryKey: ['equipment', 'list', filter, page],
     queryFn: () => equipmentApi.list({ ...filter, skipCount: (page - 1) * PAGE_SIZE, maxResultCount: PAGE_SIZE }),
@@ -95,6 +80,17 @@ export function EquipmentListPage() {
   const dims = (e: Equipment) =>
     e.lengthCm != null || e.widthCm != null || e.heightCm != null ? `${e.lengthCm ?? '–'} × ${e.widthCm ?? '–'} × ${e.heightCm ?? '–'}` : null;
 
+  /** A folder's trade: its own, or the nearest one above it - the same walk the server does. */
+  const tradeOfFolder = (id: string | null | undefined): EquipmentDiscipline | null => {
+    let current = id ?? null;
+    for (let guard = 0; current && guard < 64; guard++) {
+      const folder = folders.data?.find((x) => x.id === current);
+      if (folder?.discipline) return folder.discipline;
+      current = folder?.parentId ?? null;
+    }
+    return null;
+  };
+
   const defs: Record<ColumnKey, ColumnDef> = {
     code: { title: t('equipment.code'), width: 110, render: (e) => e.code, excel: (e) => e.code },
     name: {
@@ -102,7 +98,7 @@ export function EquipmentListPage() {
       render: (e) => (
         <>
           <div>{e.name}</div>
-          {visible.includes('containedIn') ? null : <ContainedIn e={e} />}
+          {shownColumns.includes('containedIn') ? null : <ContainedIn e={e} />}
         </>
       ),
       excel: (e) => e.name,
@@ -110,6 +106,18 @@ export function EquipmentListPage() {
     brand: { title: t('equipment.brand'), width: 120, render: (e) => e.brand, excel: (e) => e.brand },
     model: { title: t('equipment.model'), width: 140, render: (e) => e.model, excel: (e) => e.model },
     folder: { title: t('equipment.folder'), width: 140, render: (e) => e.folderName, excel: (e) => e.folderName },
+    discipline: {
+      title: t('equipment.discipline'),
+      width: 110,
+      render: (e) => {
+        const value = tradeOfFolder(e.folderId);
+        return value ? <Tag color={TRADE_COLOR[value]}>{t(`enums.equipmentDiscipline.${value}`)}</Tag> : <Typography.Text type="secondary">—</Typography.Text>;
+      },
+      excel: (e) => {
+        const value = tradeOfFolder(e.folderId);
+        return value ? t(`enums.equipmentDiscipline.${value}`) : null;
+      },
+    },
     type: { title: t('equipment.type'), width: 130, render: (e) => t(`enums.equipmentType.${e.type}`), excel: (e) => t(`enums.equipmentType.${e.type}`) },
     tracking: {
       title: t('equipment.tracking'),
@@ -164,28 +172,27 @@ export function EquipmentListPage() {
   };
 
   const available = ALL_COLUMNS.filter((c) => c !== 'price' || showPrice);
-  const shown = available.filter((c) => visible.includes(c));
 
-  const columns: TableColumnsType<Equipment> = shown.map((key) => ({
-    key,
-    title: defs[key].title,
-    width: defs[key].width,
-    align: defs[key].align,
-    ellipsis: key === 'name' ? false : undefined,
-    render: (_: unknown, e: Equipment) => defs[key].render(e),
-  }));
+  // The shared layout owns which columns are shown, in what order and how wide; this page only says what
+  // columns there are and which two name the row.
+  const table = useTableLayout<Equipment>(
+    available.map((key) => ({
+      key,
+      title: defs[key].title,
+      width: defs[key].width,
+      align: defs[key].align,
+      ellipsis: key === 'name' ? false : undefined,
+      render: (_: unknown, e: Equipment) => defs[key].render(e),
+    })),
+    { name: 'equipment', locked: ['code', 'name'], defaultHidden: available.filter((c) => !DEFAULT_COLUMNS.includes(c)) },
+  );
+  const shownColumns = table.visibleKeys as ColumnKey[];
 
-  const excelColumns: ExcelColumn<Equipment>[] = shown.map((key) => ({
+  const excelColumns: ExcelColumn<Equipment>[] = shownColumns.map((key) => ({
     header: defs[key].title,
     value: defs[key].excel,
     width: key === 'name' ? 40 : undefined,
   }));
-
-  const setColumns = (next: ColumnKey[]) => {
-    const ordered = ALL_COLUMNS.filter((c) => next.includes(c));
-    setVisible(ordered);
-    writeColumns(ordered);
-  };
 
   const runExport = async (rows: () => Promise<Equipment[]>) => {
     setExporting(true);
@@ -272,26 +279,6 @@ export function EquipmentListPage() {
     ...(showPrice ? [{ key: 'rentalPrice', header: t('equipment.dailyPrice'), type: 'number' as const }] : []),
   ];
 
-  const columnChooser = (
-    <div style={{ width: 240 }}>
-      <Flex vertical gap={4} style={{ maxHeight: 360, overflow: 'auto' }}>
-        {available.map((key) => (
-          <Checkbox
-            key={key}
-            checked={visible.includes(key)}
-            disabled={key === 'code' || key === 'name'}
-            onChange={(e) => setColumns(e.target.checked ? [...visible, key] : visible.filter((c) => c !== key))}
-          >
-            {defs[key].title}
-          </Checkbox>
-        ))}
-      </Flex>
-      <Button type="link" size="small" style={{ paddingInline: 0, marginTop: 8 }} onClick={() => setColumns(DEFAULT_COLUMNS)}>
-        {t('equipmentList.resetColumns')}
-      </Button>
-    </div>
-  );
-
   return (
     <>
       <div className="page-header">
@@ -322,7 +309,7 @@ export function EquipmentListPage() {
                 title={t('equipment.importTitle')}
                 templateName={t('equipment.importTemplate')}
                 fields={importFields}
-                onImport={(rows) => equipmentApi.import(rows as unknown as EquipmentImportRow[])}
+                onImport={(rows) => equipmentApi.import(rows as unknown as EquipmentImportInput[])}
                 onDone={() => {
                   queryClient.invalidateQueries({ queryKey: ['equipment'] });
                   queryClient.invalidateQueries({ queryKey: ['folders'] });
@@ -349,9 +336,18 @@ export function EquipmentListPage() {
             }}
             style={{ maxWidth: 360 }}
           />
-          <Popover trigger="click" placement="bottomRight" title={t('equipmentList.columns')} content={columnChooser}>
-            <Button type="text" icon={<MoreOutlined />} aria-label={t('equipmentList.columns')} title={t('equipmentList.columns')} />
-          </Popover>
+          <Select
+            allowClear
+            style={{ minWidth: 150 }}
+            placeholder={t('equipment.discipline')}
+            value={trade}
+            onChange={(value) => {
+              setTrade(value);
+              setPage(1);
+            }}
+            options={EQUIPMENT_DISCIPLINES.map((d) => ({ value: d, label: t(`enums.equipmentDiscipline.${d}`) }))}
+          />
+          {table.button}
         </Flex>
 
         {selected.size > 0 && (
@@ -365,9 +361,19 @@ export function EquipmentListPage() {
                 {t('equipmentList.createLabels')}
               </Button>
               {manage && (
-                <Button size="small" danger icon={<InboxOutlined />} onClick={archiveSelected}>
-                  {t('equipment.archive')}
-                </Button>
+                <>
+                  <Button size="small" icon={<FolderOutlined />} onClick={() => setMoveOpen(true)}>
+                    {t('bulk.move')}
+                  </Button>
+                  {can(Permissions.DesignManage) && (
+                    <Button size="small" icon={<BorderOuterOutlined />} onClick={() => setRoleOpen(true)}>
+                      {t('bulk.role')}
+                    </Button>
+                  )}
+                  <Button size="small" danger icon={<InboxOutlined />} onClick={archiveSelected}>
+                    {t('equipment.archive')}
+                  </Button>
+                </>
               )}
               {can(Permissions.EquipmentDelete) && (
                 <Button size="small" danger icon={<DeleteOutlined />} onClick={deleteSelected}>
@@ -386,7 +392,8 @@ export function EquipmentListPage() {
           rowKey="id"
           loading={list.isFetching}
           dataSource={list.data?.items}
-          scroll={{ x: Math.max(760, shown.length * 120) }}
+          scroll={{ x: Math.max(760, table.scrollX) }}
+          components={table.components}
           rowSelection={{
             selectedRowKeys: [...selected.keys()],
             preserveSelectedRowKeys: true,
@@ -411,9 +418,22 @@ export function EquipmentListPage() {
             style: { cursor: 'pointer' },
           })}
           pagination={{ current: page, pageSize: PAGE_SIZE, total: list.data?.totalCount, onChange: setPage, showSizeChanger: false }}
-          columns={columns}
+          columns={table.columns}
         />
       </Card>
+
+      <MoveToFolderModal
+        open={moveOpen}
+        ids={[...selected.keys()]}
+        onClose={() => setMoveOpen(false)}
+        onDone={() => setSelected(new Map())}
+      />
+      <BulkLedRoleModal
+        open={roleOpen}
+        ids={[...selected.keys()]}
+        onClose={() => setRoleOpen(false)}
+        onDone={() => setSelected(new Map())}
+      />
 
       <EquipmentFormDrawer
         open={drawerOpen}

@@ -1,5 +1,5 @@
 import type { Equipment, EquipmentDiscipline } from '../../api/types';
-import type { JobLine } from '../led/useLedJob';
+import type { JobLine } from './useDraftJob';
 
 /**
  * What a group of a non-LED trade looks like on the stage. A LED wall has a shape the calculation knows - so many
@@ -44,19 +44,22 @@ const MAX_BODIES = 8;
 /** When the firm has not measured a product, something of the right order rather than nothing. */
 const DEFAULT_SIZE: Record<EquipmentDiscipline, { w: number; h: number; d: number }> = {
   Led: { w: 0.5, h: 0.5, d: 0.08 },
+  // A screen, a projector or a rack unit: wider than it is deep, and nothing like a panel.
+  Video: { w: 0.8, h: 0.5, d: 0.2 },
   Sound: { w: 0.6, h: 0.9, d: 0.5 },
   Light: { w: 0.3, h: 0.5, d: 0.3 },
   Truss: { w: 0.3, h: 0.3, d: 3 },
-  Scaff: { w: 1, h: 0.2, d: 2 },
+  Scaffold: { w: 1, h: 0.2, d: 2 },
 };
 
 /** The colours of the trade tabs, so a layer list and the scene agree at a glance. */
 export const TRADE_COLOR: Record<EquipmentDiscipline, string> = {
   Led: '#a78bfa',
+  Video: '#22d3ee',
   Sound: '#38bdf8',
   Light: '#f59e0b',
   Truss: '#a1a1aa',
-  Scaff: '#84cc16',
+  Scaffold: '#84cc16',
 };
 
 const cm = (value: number | null | undefined) => (value == null || value <= 0 ? null : Number(value) / 100);

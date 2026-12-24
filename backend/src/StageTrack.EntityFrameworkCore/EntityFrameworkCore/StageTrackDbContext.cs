@@ -33,6 +33,7 @@ public class StageTrackDbContext(
     public DbSet<Equipment> Equipment => Set<Equipment>();
     public DbSet<EquipmentUnit> EquipmentUnits => Set<EquipmentUnit>();
     public DbSet<EquipmentLabel> EquipmentLabels => Set<EquipmentLabel>();
+    public DbSet<CaseContent> CaseContents => Set<CaseContent>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<ProjectEquipment> ProjectEquipment => Set<ProjectEquipment>();
@@ -46,19 +47,21 @@ public class StageTrackDbContext(
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
-    public DbSet<Led.EquipmentLedSpec> EquipmentLedSpecs => Set<Led.EquipmentLedSpec>();
-    public DbSet<Led.LedStageSettings> LedStageSettings => Set<Led.LedStageSettings>();
-    public DbSet<Led.LedTransportSettings> LedTransportSettings => Set<Led.LedTransportSettings>();
-    public DbSet<Led.LedTransportVehicle> LedTransportVehicles => Set<Led.LedTransportVehicle>();
-    public DbSet<Led.LedPanelFavorite> LedPanelFavorites => Set<Led.LedPanelFavorite>();
-    public DbSet<Sites.SitePlan> SitePlans => Set<Sites.SitePlan>();
+    public DbSet<Design.EquipmentLedSpec> EquipmentLedSpecs => Set<Design.EquipmentLedSpec>();
+    public DbSet<Design.StageSettings> StageSettings => Set<Design.StageSettings>();
+    public DbSet<Design.TransportSettings> TransportSettings => Set<Design.TransportSettings>();
+    public DbSet<Design.TransportVehicle> TransportVehicles => Set<Design.TransportVehicle>();
+    public DbSet<Design.LedPanelFavorite> LedPanelFavorites => Set<Design.LedPanelFavorite>();
+    public DbSet<Venues.ProjectVenue> ProjectVenues => Set<Venues.ProjectVenue>();
 
     /// <summary>Read by the global query filter on every query, so switching company needs no new context.</summary>
-    protected Guid? CurrentCompanyId => currentCompany.Id;
+    /// <summary>The firm whose rows this context sees; repositories need it when they bypass the filters.</summary>
+    public Guid? CurrentCompanyId => currentCompany.Id;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(StageTrackDbContext).Assembly);
 
         var configureFilters = typeof(StageTrackDbContext).GetMethod(nameof(ConfigureGlobalFilters), BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -71,6 +74,19 @@ public class StageTrackDbContext(
             if (typeof(Entity).IsAssignableFrom(entityType.ClrType))
             {
                 modelBuilder.Entity(entityType.ClrType).Property(nameof(Entity.Id)).ValueGeneratedNever();
+            }
+
+            // The company a row belongs to is what every query filters on, and it had no referential integrity:
+            // a wrong id was accepted and the row then belonged to nobody - invisible to every tenant, with no
+            // error and no way to find it again. Restrict, because a firm with data is not something to delete
+            // by cascade.
+            if (typeof(IMultiCompany).IsAssignableFrom(entityType.ClrType) && entityType.ClrType != typeof(UserCompany))
+            {
+                modelBuilder.Entity(entityType.ClrType)
+                    .HasOne(typeof(Company))
+                    .WithMany()
+                    .HasForeignKey(nameof(IMultiCompany.CompanyId))
+                    .OnDelete(DeleteBehavior.Restrict);
             }
         }
     }

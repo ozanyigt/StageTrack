@@ -12,6 +12,7 @@ public class WarehouseAppService(
     IEquipmentUnitRepository unitRepository,
     ICustomerRepository customerRepository,
     IWarehouseMovementRepository movementRepository,
+    ICaseContentRepository caseContentRepository,
     WarehouseManager warehouseManager,
     ProjectManager projectManager,
     ICurrentUser currentUser) : IWarehouseAppService
@@ -19,13 +20,20 @@ public class WarehouseAppService(
     public async Task<ScanResultDto> ScanAsync(ScanInput input)
     {
         var project = await projectRepository.GetAsync(input.ProjectId);
-        var (outcome, movement) = await warehouseManager.ScanAsync(project, input.Code, input.Direction, currentUser.Id, input.AllowUnplanned);
-        if (movement is not null)
+        var effects = await warehouseManager.ScanAsync(project, input.Code, input.Direction, currentUser.Id,
+            input.AllowUnplanned, input.TakeOutOfCase, input.AllowPartial);
+
+        foreach (var movement in effects.Movements)
         {
             await movementRepository.InsertAsync(movement);
         }
 
-        return outcome.ToDto();
+        if (effects.RemovedFromCase is { } line)
+        {
+            await caseContentRepository.DeleteAsync(line);
+        }
+
+        return effects.Outcome.ToDto();
     }
 
     public async Task<PackingListDto> GetPackingListAsync(Guid projectId)
@@ -63,7 +71,7 @@ public class WarehouseAppService(
             Name = project.Name,
             Status = project.Status,
             CustomerName = customer?.Name,
-            Venue = project.Venue,
+            VenueName = project.VenueName,
             PlanStart = project.PlanStart,
             PlanEnd = project.PlanEnd,
             Lines = lines,
@@ -93,7 +101,7 @@ public class WarehouseAppService(
         var balances = (await movementRepository.GetBalancesAsync(projectId)).ToDictionary(b => b.EquipmentId);
         var unitsOut = (await unitRepository.GetListOutOnProjectAsync(projectId)).ToLookup(u => u.EquipmentId);
         var returnedUnits = (await movementRepository.GetPagedListAsync(new MovementFilter { ProjectId = projectId }, 0, 5000))
-            .Where(m => m.Movement.Action == MovementAction.CheckIn && m.Movement.UnitId.HasValue)
+            .Where(m => m.Movement.Action == MovementAction.CheckedIn && m.Movement.UnitId.HasValue)
             .GroupBy(m => m.Movement.EquipmentId)
             .ToDictionary(g => g.Key, g => g.GroupBy(m => m.Movement.UnitId!.Value).Select(x => x.First()).ToList());
         var equipment = (await equipmentRepository.GetListByIdsAsync(project.Equipment.Select(e => e.EquipmentId).Distinct())).ToDictionary(e => e.Id);
@@ -163,7 +171,7 @@ public class WarehouseAppService(
             Name = project.Name,
             Status = project.Status,
             CustomerName = customer?.Name,
-            Venue = project.Venue,
+            VenueName = project.VenueName,
             PlanStart = project.PlanStart,
             PlanEnd = project.PlanEnd,
             AllowedStatuses = ProjectStatusRules.GetAllowedTargets(project.Status).Where(WarehouseStatuses.Contains).ToList(),

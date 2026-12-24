@@ -21,7 +21,13 @@ public static class StageTrackEntityFrameworkCoreModule
 {
     public static IServiceCollection AddStageTrackEntityFrameworkCore(this IServiceCollection services, string connectionString)
     {
-        services.AddDbContext<StageTrackDbContext>(options => options.UseSqlServer(connectionString));
+        // LocalDB never produces a transient failure, so none of this was needed in development; a real or
+        // hosted SQL Server does, and without a retry every one of them reaches the user as a 500.
+        services.AddDbContext<StageTrackDbContext>(options => options.UseSqlServer(connectionString, sql =>
+        {
+            sql.EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(10), errorNumbersToAdd: null);
+            sql.CommandTimeout(60);
+        }));
 
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<ICompanyRepository, CompanyRepository>();
@@ -33,6 +39,7 @@ public static class StageTrackEntityFrameworkCoreModule
         services.AddScoped<IEquipmentFolderRepository, EquipmentFolderRepository>();
         services.AddScoped<IEquipmentRepository, EquipmentRepository>();
         services.AddScoped<IEquipmentUnitRepository, EquipmentUnitRepository>();
+        services.AddScoped<ICaseContentRepository, CaseContentRepository>();
         services.AddScoped<IEquipmentLabelRepository, EquipmentLabelRepository>();
         services.AddScoped<ICustomerRepository, CustomerRepository>();
         services.AddScoped<IProjectRepository, ProjectRepository>();
@@ -46,12 +53,12 @@ public static class StageTrackEntityFrameworkCoreModule
         services.AddScoped<IAttachmentRepository, AttachmentRepository>();
         services.AddScoped<INoteRepository, NoteRepository>();
         services.AddScoped<ITaskItemRepository, TaskItemRepository>();
-        services.AddScoped<Led.IEquipmentLedSpecRepository, EquipmentLedSpecRepository>();
-        services.AddScoped<Led.ILedStageSettingsRepository, LedStageSettingsRepository>();
-        services.AddScoped<Led.ILedTransportSettingsRepository, LedTransportSettingsRepository>();
-        services.AddScoped<Led.ILedTransportVehicleRepository, LedTransportVehicleRepository>();
-        services.AddScoped<Led.ILedPanelFavoriteRepository, LedPanelFavoriteRepository>();
-        services.AddScoped<Sites.ISitePlanRepository, SitePlanRepository>();
+        services.AddScoped<Design.IEquipmentLedSpecRepository, EquipmentLedSpecRepository>();
+        services.AddScoped<Design.IStageSettingsRepository, StageSettingsRepository>();
+        services.AddScoped<Design.ITransportSettingsRepository, TransportSettingsRepository>();
+        services.AddScoped<Design.ITransportVehicleRepository, TransportVehicleRepository>();
+        services.AddScoped<Design.ILedPanelFavoriteRepository, LedPanelFavoriteRepository>();
+        services.AddScoped<Venues.IProjectVenueRepository, ProjectVenueRepository>();
         return services;
     }
 }

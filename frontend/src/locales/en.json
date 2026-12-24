@@ -16,6 +16,11 @@
     "yes": "Yes",
     "selectDate": "Select date"
   },
+  "table": {
+    "columns": "Columns",
+    "columnsHint": "Tick what to show; drag by the grip to change the order.",
+    "resetColumns": "Back to the default"
+  },
   "validation": {
     "required": "This field is required",
     "invalid": "Invalid value",
@@ -48,7 +53,6 @@
     "calendar": "Calendar",
     "warehouse": "Warehouse",
     "warehouseBoard": "Warehouse board",
-    "scan": "Scanning",
     "movements": "Tracking log",
     "projects": "Projects",
     "quotes": "Quotes",
@@ -75,11 +79,11 @@
     "ledSimulation": "Simulation",
     "ledStage": "3D stage",
     "quoteDraft": "Prepare a quote draft",
-    "designLed": "LED design",
-    "designSound": "Sound design",
-    "designLight": "Lighting design",
-    "designTruss": "Truss design",
-    "designScaff": "Scaffolding design",
+    "designLed": "LED",
+    "designSound": "Sound",
+    "designLight": "Lighting",
+    "designTruss": "Truss",
+    "designScaff": "Scaff",
     "totalPower": "Total power"
   },
   "dashboard": {
@@ -264,7 +268,8 @@
     "capacityHint": "A truss section's point load, a hoist's rating",
     "rentalOrSale": "Rental / sale",
     "emptyWeightKg": "Empty weight (kg)",
-    "importLabelCode": "QR / RFID code"
+    "importLabelCode": "QR / RFID code",
+    "discipline": "Trade"
   },
   "units": {
     "title": "Devices (serial numbers)",
@@ -298,7 +303,8 @@
     "addTitle": "Add a label for {{target}}",
     "addHint": "Scan the barcode/QR label you used in your previous system; it is linked to this record and keeps working as it is.",
     "showQr": "Show QR",
-    "none": "No labels on this record"
+    "none": "No labels on this record",
+    "unitHint": "On serial-tracked equipment a label belongs to each device."
   },
   "quotes": {
     "title": "Quotes",
@@ -344,7 +350,7 @@
     "currentFactor": "Applied",
     "factorSummary": "{{days}} days → ×{{factor}}",
     "discountPercent": "Overall discount %",
-    "vatRate": "VAT %",
+    "vatPercent": "VAT %",
     "saveAndRecalculate": "Save and recalculate",
     "recalculated": "Quote recalculated",
     "subtotal": "Subtotal",
@@ -462,7 +468,8 @@
     "equipmentType": {
       "Physical": "Rental equipment",
       "Consumable": "Consumable",
-      "Sale": "Sale item"
+      "ForSale": "Sale item",
+      "Case": "Case"
     },
     "labelType": {
       "RentmanQr": "QR label",
@@ -472,15 +479,15 @@
     },
     "stockLocationType": {
       "Warehouse": "Warehouse",
-      "StorageLocation": "Storage location"
+      "Storage": "Storage location"
     },
     "movementAction": {
-      "CheckOut": "Checked out",
-      "CheckIn": "Checked in",
+      "CheckedOut": "Checked out",
+      "CheckedIn": "Checked in",
       "LabelAssigned": "Label linked",
       "ProjectStatusChanged": "Status changed",
-      "TransferOut": "Transfer (out)",
-      "TransferIn": "Transfer (in)"
+      "TransferredOut": "Transfer (out)",
+      "TransferredIn": "Transfer (in)"
     },
     "quoteLineType": {
       "Equipment": "Equipment",
@@ -552,15 +559,27 @@
       "Flown": "Flown"
     },
     "ledStageCarrier": {
-      "Scaff": "Scaff tower",
+      "Scaffold": "Scaff tower",
       "LedFrame": "LED frame"
     },
     "equipmentDiscipline": {
       "Led": "LED",
+      "Video": "Video",
       "Sound": "Sound",
       "Light": "Light",
       "Truss": "Truss",
-      "Scaff": "Scaff"
+      "Scaffold": "Scaff"
+    },
+    "unitJobState": {
+      "Out": "On site",
+      "Returned": "Back",
+      "Overdue": "Overdue"
+    },
+    "caseSkipReason": {
+      "OnAnotherProject": "out on another job",
+      "NotAvailable": "not in the warehouse",
+      "NotOut": "did not go out with the case",
+      "AlreadyOut": "already out"
     }
   },
   "errors": {
@@ -570,7 +589,8 @@
       "Unauthorized": "Your session has expired. Please sign in again.",
       "Forbidden": "You do not have permission for this action.",
       "Unexpected": "An unexpected error occurred. Please try again.",
-      "Network": "The server could not be reached. Check your connection."
+      "Network": "The server could not be reached. Check your connection.",
+      "ModuleLoad": "The part needed for this could not be loaded. Reload the page and try again."
     },
     "Account": {
       "InvalidCredentials": "Username or password is incorrect.",
@@ -638,7 +658,7 @@
       "NotEditable": "Quotes with status \"{{status}}\" cannot be changed. Create a revision.",
       "ProjectHasNoDates": "Set the project usage dates before creating a quote.",
       "InvalidDiscount": "Discount must be between 0 and 100.",
-      "InvalidVatRate": "VAT rate must be between 0 and 100.",
+      "InvalidVatPercent": "VAT rate must be between 0 and 100.",
       "LineNotFound": "Quote line was not found.",
       "InvalidStatusTransition": "Quote status cannot change from \"{{from}}\" to \"{{to}}\".",
       "HasNoLines": "Add at least one line before sending the quote.",
@@ -744,12 +764,23 @@
       "JobSection": "LED screens",
       "NoWarehouse": "No warehouse"
     },
-    "SitePlan": {
-      "TooManyItems": "A plan holds at most {{limit}} items.",
-      "ItemNeedsEquipmentOrLabel": "An item must be equipment or at least have a name.",
-      "ZoneInvalidShape": "The shape needs at least {{needed}} corners.",
-      "AlreadyExists": "This job already has a site plan.",
-      "VenueNotSet": "Enter the room’s measurements first."
+    "ProjectVenue": {
+      "RoomNotSet": "Enter the room’s measurements first."
+    },
+    "Case": {
+      "NotACase": "This equipment is not a case.",
+      "NotEmpty": "Empty the case first ({{code}}).",
+      "HasUnits": "Equipment with devices cannot become a case ({{code}}).",
+      "HasDefaultContent": "Equipment with default content cannot become a case ({{code}}).",
+      "InsideCase": "A case cannot go inside a case ({{code}}).",
+      "NeedsUnit": "Pick the device for serial-tracked equipment ({{code}}).",
+      "UnitMismatch": "That device belongs to different equipment ({{unit}}).",
+      "UnitTaken": "{{unit}} is already in {{case}}.",
+      "UnitQuantityFixed": "A device line is always one device.",
+      "IsOut": "The case is out on a job ({{code}}); edit it when it is back.",
+      "UnitOnProject": "{{unit}} is out on a job: {{project}}.",
+      "UnitNotAvailable": "{{unit}} is not in the warehouse (status: {{status}}).",
+      "UnitAlreadyHere": "{{unit}} is already in this case."
     }
   },
   "roles": {
@@ -816,7 +847,7 @@
     "Identity": "User management",
     "Maintenance": "Maintenance",
     "Suppliers": "Suppliers",
-    "Led": "LED"
+    "Design": "Design"
   },
   "permissions": {
     "Equipment": "View equipment",
@@ -846,11 +877,11 @@
     "Settings_LabelTemplates": "Manage label templates",
     "Equipment_Delete": "Delete equipment (written to the audit log)",
     "Settings_AuditLog": "View the audit log",
-    "Led": "LED module",
-    "Led_Manage": "Edit LED technical data",
-    "Led_Design": "Pixel Map, simulation and 3D stage",
-    "Led_Transport": "Loading plan and vehicles",
-    "Led_Quote": "Turn a calculation into quote lines"
+    "Design": "Design module",
+    "Design_Manage": "Edit technical data",
+    "Design_Draft": "Draft screens: Pixel Map, simulation and 3D stage",
+    "Design_Transport": "Loading plan and vehicles",
+    "Design_Quote": "Transfer the calculation to a quote"
   },
   "excel": {
     "export": "Excel",
@@ -1262,7 +1293,7 @@
     "locationName": "Location name",
     "locationCode": "Code",
     "currency": "Currency",
-    "vatRate": "VAT %",
+    "vatPercent": "VAT %",
     "country": "Country code",
     "rentmanWorkspace": "Label workspace no. (cmpID)",
     "rentmanWorkspaceHint": "The cmpID value in the existing QR labels on the devices. Leave empty if unknown.",
@@ -1290,7 +1321,7 @@
     "modulesHint": "Add-on modules the firm bought. Who uses them inside the firm is a matter of roles.",
     "noModules": "No add-on modules",
     "module": {
-      "Led": "LED (screen design and calculation)"
+      "Design": "Design (quote draft and calculation)"
     }
   },
   "subscriptionWarning": "Your subscription ends on {{date}} ({{count}} days left). Please contact us to renew.",
@@ -1303,8 +1334,6 @@
     "unitsFile": "Archived devices"
   },
   "equipmentList": {
-    "columns": "Columns",
-    "resetColumns": "Reset to default",
     "more": "More",
     "exportAll": "Export all to Excel",
     "exportSelected": "Export to Excel",
@@ -1343,7 +1372,14 @@
     "generate": "Generate",
     "docTitle": "{{code}} · Labels ({{count}})",
     "docTitleMany": "Labels ({{count}})",
-    "closeAll": "Close all"
+    "closeAll": "Close all",
+    "pickAll": "All",
+    "pickNone": "None",
+    "pickUnlabelled": "Only unlabelled",
+    "hasLabel": "Has a label",
+    "noLabel": "No label",
+    "onProject": "on job {{number}}",
+    "retired": "Archived and lost ({{count}})"
   },
   "equipmentQuote": {
     "showInQuotes": "Show in quotes",
@@ -1447,7 +1483,18 @@
     "confirmNotPlanned": "is not on the quote.",
     "confirmOverPlanned": "is being scanned above the planned quantity.",
     "confirmYes": "Yes, add it",
-    "addedToExtras": "Added to \"Added products\""
+    "addedToExtras": "Added to \"Added products\"",
+    "confirmTakeOutOfCase": "{{unit}} is packed in {{case}}. Take it out and scan it on its own?",
+    "takeOutYes": "Take out and scan",
+    "confirmPartialTitle": "The case will go out incomplete",
+    "confirmPartial": "{{count}} of {{total}} items cannot go out. Send the case with the rest?",
+    "partialYes": "Send with the rest",
+    "caseOut": "{{count}} items went out with the case",
+    "caseIn": "{{count}} items came back with the case",
+    "caseLeftBehind": "{{count}} items stayed behind",
+    "caseMissing": "{{count}} items are not in the case",
+    "takenOutOfCase": "Taken out of the case",
+    "insideCaseTitle": "The device is packed in a case"
   },
   "led": {
     "inventoryTitle": "LED inventory",
@@ -1474,15 +1521,15 @@
     "height": "Height",
     "pixelWidth": "Pixels (W)",
     "pixelHeight": "Pixels (H)",
-    "wattMax": "Maximum watt",
-    "wattAvg": "Average watt",
+    "powerMaxW": "Maximum watt",
+    "powerAvgW": "Average watt",
     "wattHint": "Without it the power figures cannot be worked out.",
     "maxLink": "Max link",
     "avgLink": "Average link",
     "linkHint": "Panels on one 16 A circuit; blank = worked out from the current.",
-    "angleMin": "Min angle",
-    "angleMax": "Max angle",
-    "angleStep": "Angle step",
+    "angleMinDeg": "Min angle",
+    "angleMaxDeg": "Max angle",
+    "angleStepDeg": "Angle step",
     "angleHint": "Curve panels only.",
     "transportKind": "Transport",
     "casePanelCount": "Pieces per case",
@@ -1694,7 +1741,18 @@
         "Scaff": "Scaff · {{m}} m",
         "Flown": "Truss · {{m}} m"
       }
-    }
+    },
+    "widthPanels": "Width (panels)",
+    "heightPanels": "Height (panels)",
+    "widthM": "Width (m)",
+    "heightM": "Height (m)",
+    "area": "Area",
+    "resolution": "Resolution",
+    "noWeight": "no weight",
+    "totalPanels": "Total",
+    "nothingInJob": "The job has no screens or video equipment yet.",
+    "videoEquipment": "Video equipment",
+    "videoEquipmentHint": "Switcher, media server, cable… Nothing here is suggested for you."
   },
   "pixel": {
     "label": {
@@ -1709,14 +1767,22 @@
     "zoomOut": "Zoom out",
     "tipHover": "Panel type",
     "addSideHint": "Add the same screen on this side (Shift: keep the selection)",
+    "addSide": {
+      "top": "Add the same screen above",
+      "right": "Add the same screen to the right",
+      "bottom": "Add the same screen below",
+      "left": "Add the same screen to the left"
+    },
     "cut": {
       "tool": "Cut",
       "hint": "Panel cutting mode",
       "hintOn": "Click panels or drag a box, then press \"Cut\".",
       "picked": "{{count}} panels picked",
       "locked": "This feature is off",
-      "all": "The whole screen cannot be cut away.",
-      "tooMany": "That makes too many cut-out areas."
+      "error": {
+        "all": "The whole screen cannot be cut away.",
+        "tooMany": "That makes too many cut-out areas."
+      }
     },
     "merge": {
       "tool": "Merge",
@@ -1737,6 +1803,18 @@
   "stage3d": {
     "audience": "Audience",
     "noWebgl": "This browser cannot show 3D.",
+    "dim": {
+      "width": "Width {{value}}",
+      "height": "Height {{value}}",
+      "bottom": "Bottom edge {{value}}",
+      "stageWidth": "Stage width {{value}}",
+      "stageDepth": "Stage depth {{value}}"
+    },
+    "carrierLabel": {
+      "LedFrame": "LED frame {{value}}",
+      "Scaffold": "Scaffold {{value}}",
+      "Flown": "Flown {{value}}"
+    },
     "bom": {
       "basePlates": "Base plates",
       "diagonals": "Diagonals",
@@ -1924,5 +2002,60 @@
     "grid": "Grid",
     "panels": "LED panels",
     "stageUp": "STAGE"
+  },
+  "bulk": {
+    "move": "Move to folder",
+    "moveTitle": "Move {{count}} products",
+    "moveHint": "The products move to the folder you pick; their name, data and devices do not change. The trade comes from the folder, so this sets that too.",
+    "pickFolder": "Pick a folder",
+    "moved": "{{count}} products moved.",
+    "willBeTrade": "Products in this folder belong to: {{trade}}",
+    "folderHasNoTrade": "This folder has no trade.",
+    "folderHasNoTradeHint": "The products will move but will not appear on any design screen. Give the folder a trade under Equipment → folder manager.",
+    "role": "LED role",
+    "roleTitle": "Give {{count}} products a LED role",
+    "applyRole": "Apply",
+    "roleApplied": "{{count}} products saved as {{role}}.",
+    "sameValuesWarning": "The values below are written to every selected product.",
+    "sameValuesHint": "So use it only when several records are the same model. Marking cabinets of different pitch together makes every calculation quietly wrong.",
+    "roleAfterHint": "The rest of the technical data (watts, case, angles, compatible processors) is entered on each product’s LED tab."
+  },
+  "unitJobs": {
+    "tab": "Job history",
+    "empty": "This device has not been out on a job yet.",
+    "out": "Out",
+    "in": "Back",
+    "days": "On site (days)",
+    "state": "State",
+    "scans": "Scans",
+    "by": "{{name}}"
+  },
+  "caseContent": {
+    "add": "Add to the case",
+    "empty": "The case is empty. Add what is inside it here.",
+    "items": "Items",
+    "emptyWeight": "Empty",
+    "loadedWeight": "Loaded",
+    "contentPrice": "Content total",
+    "quantity": "Quantity",
+    "weight": "Weight",
+    "removeConfirm": "Take this out of the case?",
+    "removed": "Taken out of the case",
+    "pickEquipment": "Search equipment",
+    "pickUnit": "Which device goes in?",
+    "inCase": "in {{name}}",
+    "noUnits": "This equipment has no devices.",
+    "noWeight": "no weight",
+    "atLeast": "at least {{weight}}",
+    "unknownWeight": "{{count}} items with no weight",
+    "unknownWeightTitle": "Items with no weight",
+    "scanHint": "Scan a device label or type the code",
+    "scanAdded": "Added to the case",
+    "scanIncreased": "Quantity is now {{count}}",
+    "scanAlreadyHere": "This device is already in this case",
+    "moveTitle": "The device is in another case",
+    "moveQuestion": "{{unit}} is in {{case}} right now. Take it out and put it here?",
+    "moveYes": "Take out and add here",
+    "moved": "Taken out of {{case}}"
   }
 }

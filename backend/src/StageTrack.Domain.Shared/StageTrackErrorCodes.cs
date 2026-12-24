@@ -76,7 +76,7 @@ public static class StageTrackErrorCodes
     public const string QuoteNotEditable = "Quote.NotEditable";
     public const string QuoteProjectHasNoDates = "Quote.ProjectHasNoDates";
     public const string QuoteInvalidDiscount = "Quote.InvalidDiscount";
-    public const string QuoteInvalidVatRate = "Quote.InvalidVatRate";
+    public const string QuoteInvalidVatPercent = "Quote.InvalidVatPercent";
     public const string QuoteLineNotFound = "Quote.LineNotFound";
     public const string QuoteInvalidStatusTransition = "Quote.InvalidStatusTransition";
     public const string QuoteHasNoLines = "Quote.HasNoLines";
@@ -96,6 +96,20 @@ public static class StageTrackErrorCodes
     public const string TenantInvalidLimit = "Tenant.InvalidLimit";
     public const string CompanyCodeAlreadyExists = "Company.CodeAlreadyExists";
     public const string QuoteJobAlreadyDecided = "Quote.JobAlreadyDecided";
+
+    public const string NotACase = "Case.NotACase";
+    public const string CaseNotEmpty = "Case.NotEmpty";
+    public const string CaseHasUnits = "Case.HasUnits";
+    public const string CaseHasDefaultContent = "Case.HasDefaultContent";
+    public const string CaseInsideCase = "Case.InsideCase";
+    public const string CaseNeedsUnit = "Case.NeedsUnit";
+    public const string CaseUnitMismatch = "Case.UnitMismatch";
+    public const string CaseUnitTaken = "Case.UnitTaken";
+    public const string CaseUnitQuantityFixed = "Case.UnitQuantityFixed";
+    public const string CaseIsOut = "Case.IsOut";
+    public const string CaseUnitOnProject = "Case.UnitOnProject";
+    public const string CaseUnitNotAvailable = "Case.UnitNotAvailable";
+    public const string CaseUnitAlreadyHere = "Case.UnitAlreadyHere";
 
     public const string RelationSelf = "Relation.Self";
     public const string RelationDuplicate = "Relation.Duplicate";
@@ -137,9 +151,5 @@ public static class StageTrackErrorCodes
     public const string LedTooManyScreens = "Led.TooManyScreens";
     public const string LedInvalidRequest = "Led.InvalidRequest";
 
-    public const string SitePlanTooManyItems = "SitePlan.TooManyItems";
-    public const string SiteItemNeedsEquipmentOrLabel = "SitePlan.ItemNeedsEquipmentOrLabel";
-    public const string SiteZoneInvalidShape = "SitePlan.ZoneInvalidShape";
-    public const string SitePlanAlreadyExists = "SitePlan.AlreadyExists";
-    public const string VenueNotSet = "SitePlan.VenueNotSet";
+    public const string RoomNotSet = "ProjectVenue.RoomNotSet";
 }

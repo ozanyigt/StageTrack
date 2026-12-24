@@ -29,7 +29,7 @@ public class EquipmentFolderAppService(
         }).ToList();
     }
 
-    public async Task<EquipmentFolderDto> CreateAsync(CreateUpdateEquipmentFolderDto input)
+    public async Task<EquipmentFolderDto> CreateAsync(CreateUpdateEquipmentFolderInput input)
     {
         var folder = await folderManager.CreateAsync(input.Name, input.ParentId);
         folder.SetDiscipline(input.Discipline);
@@ -37,7 +37,7 @@ public class EquipmentFolderAppService(
         return folder.ToDto();
     }
 
-    public async Task<EquipmentFolderDto> UpdateAsync(Guid id, CreateUpdateEquipmentFolderDto input)
+    public async Task<EquipmentFolderDto> UpdateAsync(Guid id, CreateUpdateEquipmentFolderInput input)
     {
         var folder = await folderRepository.GetAsync(id);
         folder.Rename(input.Name.Trim());
@@ -62,7 +62,11 @@ public class EquipmentAppService(
     IStockLocationRepository locationRepository,
     ISupplierRepository supplierRepository,
     IAttachmentRepository attachmentRepository,
+    ICaseContentRepository caseContentRepository,
+    IProjectRepository projectRepository,
+    IWarehouseMovementRepository movementRepository,
     EquipmentManager equipmentManager,
+    CaseManager caseManager,
     EquipmentFolderManager folderManager,
     EquipmentUnitManager unitManager,
     LabelManager labelManager,
@@ -125,25 +129,48 @@ public class EquipmentAppService(
         return items.Select(e => e.ToLookupDto(showPrice)).ToList();
     }
 
-    public async Task<EquipmentDto> CreateAsync(CreateUpdateEquipmentDto input)
+    public async Task<EquipmentDto> CreateAsync(CreateUpdateEquipmentInput input)
     {
         var equipment = await equipmentManager.CreateAsync(input.Code, input.Name, input.Type, input.IsSerialized);
         await ApplyAsync(equipment, input);
+        // A case is one box: the form's serial-tracking and stock answers do not apply to it.
+        CaseManager.ApplyCaseRules(equipment);
         await equipmentRepository.InsertAsync(equipment);
         return equipment.ToDto(equipment.IsSerialized ? 0 : equipment.StockQuantity, await prices.CanSeeAsync());
     }
 
-    public async Task<EquipmentDetailDto> UpdateAsync(Guid id, CreateUpdateEquipmentDto input)
+    public async Task<EquipmentDetailDto> UpdateAsync(Guid id, CreateUpdateEquipmentInput input)
     {
         var equipment = await equipmentRepository.GetAsync(id);
         await equipmentManager.ChangeCodeAsync(equipment, input.Code);
-        await equipmentManager.SetSerializedAsync(equipment, input.IsSerialized);
+        await caseManager.EnsureTypeChangeAllowedAsync(equipment, input.Type);
+        if (input.Type != EquipmentType.Case)
+        {
+            await equipmentManager.SetSerializedAsync(equipment, input.IsSerialized);
+        }
+
         await ApplyAsync(equipment, input);
+        CaseManager.ApplyCaseRules(equipment);
         await unitOfWork.SaveChangesAsync();
         return await BuildDetailAsync(equipment);
     }
 
-    public async Task ArchiveAsync(Guid id) => await equipmentManager.ArchiveAsync(await equipmentRepository.GetAsync(id));
+    public async Task ArchiveAsync(Guid id)
+    {
+        var equipment = await equipmentRepository.GetAsync(id);
+        if (equipment.Type == EquipmentType.Case)
+        {
+            // Archiving a case that is on a job would lose track of what went out with it; empty it first,
+            // so the devices inside are free again rather than held by a box nobody can see.
+            CaseManager.EnsureNotOut(equipment, await movementRepository.IsOutOnProjectAsync(equipment.Id));
+            foreach (var line in await caseContentRepository.GetListByCaseAsync(equipment.Id))
+            {
+                await caseContentRepository.DeleteAsync(line);
+            }
+        }
+
+        await equipmentManager.ArchiveAsync(equipment);
+    }
 
     public async Task RestoreAsync(Guid id) => (await equipmentRepository.GetAsync(id)).Restore();
 
@@ -240,7 +267,29 @@ public class EquipmentAppService(
     }
 
     /// <summary>Upsert by code; the folder path ("VIDEO/Display") is created when missing.</summary>
-    public async Task<ImportResultDto> ImportAsync(List<EquipmentImportRow> rows)
+    /// <summary>
+    /// Several products into one folder. Only the folder moves: the name, the data and the devices stay as they
+    /// are, which is what makes this safe to use on a selection of forty.
+    /// </summary>
+    public async Task<int> MoveAsync(MoveEquipmentInput input)
+    {
+        if (input.FolderId is { } folderId)
+        {
+            await folderRepository.GetAsync(folderId, includeDetails: false);
+        }
+
+        var items = await equipmentRepository.GetListByIdsAsync(input.Ids.Distinct().ToList());
+        foreach (var equipment in items)
+        {
+            equipment.Update(equipment.Name, equipment.Brand, equipment.Model, input.FolderId, equipment.Type,
+                equipment.CountryOfOrigin, equipment.Notes);
+        }
+
+        await unitOfWork.SaveChangesAsync();
+        return items.Count;
+    }
+
+    public async Task<ImportResultDto> ImportAsync(List<EquipmentImportInput> rows)
     {
         var folders = await folderRepository.GetListAsync();
         var showPrice = await prices.CanSeeAsync();
@@ -292,12 +341,12 @@ public class EquipmentAppService(
     /// that says sale is a sale, anything that says consumable is one - and whatever is not recognised is left
     /// as it was, because a word nobody understands is not a reason to change a product's kind.
     /// </summary>
-    private static EquipmentType TypeOf(EquipmentImportRow row, EquipmentType fallback)
+    private static EquipmentType TypeOf(EquipmentImportInput row, EquipmentType fallback)
     {
         var words = $"{row.SaleType} {row.Type}".ToLowerInvariant();
         if (words.Contains("satı") || words.Contains("sale") || words.Contains("sell") || words.Contains("sales"))
         {
-            return EquipmentType.Sale;
+            return EquipmentType.ForSale;
         }
 
         if (words.Contains("sarf") || words.Contains("consumable") || words.Contains("verbruik"))
@@ -322,7 +371,7 @@ public class EquipmentAppService(
     /// A quantity-tracked product has no devices, so its code goes on the product itself - which is exactly how
     /// a label on a box of cables works here.
     /// </summary>
-    private async Task ImportDeviceAsync(Equipment equipment, EquipmentImportRow row)
+    private async Task ImportDeviceAsync(Equipment equipment, EquipmentImportInput row)
     {
         var serial = row.SerialNumber?.Trim();
         var label = row.LabelCode?.Trim();
@@ -366,7 +415,7 @@ public class EquipmentAppService(
             return;
         }
 
-        await labelRepository.InsertAsync(await labelManager.AssignAsync(code, LabelType.RentmanQr, equipmentId, unitId));
+        await labelRepository.InsertAsync(await labelManager.AssignAsync(code, LabelType.ImportedQr, equipmentId, unitId));
         await unitOfWork.SaveChangesAsync();
     }
 
@@ -398,7 +447,7 @@ public class EquipmentAppService(
         }
     }
 
-    private async Task ApplyAsync(Equipment equipment, CreateUpdateEquipmentDto input)
+    private async Task ApplyAsync(Equipment equipment, CreateUpdateEquipmentInput input)
     {
         equipment.Update(input.Name.Trim(), input.Brand, input.Model, input.FolderId, input.Type, input.CountryOfOrigin, input.Notes);
         equipment.SetCapacity(input.CapacityKg);
@@ -504,6 +553,203 @@ public class EquipmentAppService(
 
         return names.Count == 0 ? null : string.Join(" / ", names);
     }
+
+    // ---- Case contents ------------------------------------------------------------------------------------
+
+    public async Task<CaseContentsDto> GetCaseContentsAsync(Guid id) => await BuildCaseContentsAsync(await GetCaseAsync(id));
+
+    public async Task<List<CaseUnitOptionDto>> GetCaseUnitOptionsAsync(Guid id, Guid equipmentId)
+    {
+        await GetCaseAsync(id);
+        var units = await unitRepository.GetListByEquipmentAsync(equipmentId, includeArchived: false);
+        var cases = await caseContentRepository.GetCasesOfUnitsAsync(units.Select(u => u.Id).ToList());
+        var locations = (await locationRepository.GetListAsync()).ToDictionary(l => l.Id, l => l.Name);
+        var projects = (await projectRepository.GetListByIdsAsync(units.Where(u => u.CurrentProjectId.HasValue)
+            .Select(u => u.CurrentProjectId!.Value).Distinct())).ToDictionary(p => p.Id, p => $"{p.Number} · {p.Name}");
+
+        return units.Select(unit =>
+        {
+            var inCase = cases.TryGetValue(unit.Id, out var holder) ? holder : default;
+            var onProject = unit.CurrentProjectId.HasValue ? projects.GetValueOrDefault(unit.CurrentProjectId.Value) : null;
+            return new CaseUnitOptionDto
+            {
+                UnitId = unit.Id,
+                InternalRef = unit.InternalRef,
+                SerialNumber = unit.SerialNumber,
+                Status = unit.Status,
+                StockLocationName = unit.StockLocationId.HasValue ? locations.GetValueOrDefault(unit.StockLocationId.Value) : null,
+                InCaseName = inCase.CaseName,
+                OnProjectName = onProject,
+                // Free means: in stock, in no case and not already out on a job.
+                IsAvailable = unit.Status == UnitStatus.InStock && inCase.CaseName is null && onProject is null,
+            };
+        }).OrderBy(o => o.InternalRef).ToList();
+    }
+
+    public async Task<CaseContentsDto> AddCaseContentAsync(Guid id, AddCaseContentInput input)
+    {
+        var box = await GetCaseAsync(id);
+        await EnsureCaseIsHomeAsync(box);
+        var line = await caseManager.AddAsync(box, input.EquipmentId, input.UnitId, input.Quantity);
+        if (await caseContentRepository.FindAsync(line.Id) is null)
+        {
+            await caseContentRepository.InsertAsync(line);
+        }
+
+        await unitOfWork.SaveChangesAsync();
+        return await BuildCaseContentsAsync(box);
+    }
+
+    public async Task<CaseContentsDto> SetCaseContentQuantityAsync(Guid id, Guid lineId, SetCaseContentQuantityInput input)
+    {
+        var box = await GetCaseAsync(id);
+        await EnsureCaseIsHomeAsync(box);
+        var line = await GetCaseLineAsync(box, lineId);
+        line.SetQuantity(input.Quantity);
+        await unitOfWork.SaveChangesAsync();
+        return await BuildCaseContentsAsync(box);
+    }
+
+    public async Task<CaseContentsDto> RemoveCaseContentAsync(Guid id, Guid lineId)
+    {
+        var box = await GetCaseAsync(id);
+        await EnsureCaseIsHomeAsync(box);
+        await caseContentRepository.DeleteAsync(await GetCaseLineAsync(box, lineId));
+        await unitOfWork.SaveChangesAsync();
+        return await BuildCaseContentsAsync(box);
+    }
+
+    /// <summary>
+    /// Packing by scanning: the same labels the warehouse reads, read at an open case. A device goes in by
+    /// name, a counted item raises its count by one, and anything that cannot go in says why - including the
+    /// one case that is a question rather than a refusal, a device sitting in another box.
+    /// </summary>
+    public async Task<CaseScanResultDto> ScanCaseContentAsync(Guid id, CaseScanInput input)
+    {
+        var box = await GetCaseAsync(id);
+        await EnsureCaseIsHomeAsync(box);
+
+        var target = await labelManager.ResolveAsync(input.Code)
+            ?? throw new BusinessException(StageTrackErrorCodes.LabelNotFound).WithData("code", LabelManager.Normalize(input.Code));
+
+        var result = new CaseScanResultDto
+        {
+            EquipmentCode = target.Equipment.Code,
+            EquipmentName = target.Equipment.Name,
+            UnitInternalRef = target.Unit?.InternalRef,
+            Quantity = 1,
+        };
+
+        if (target.Unit is { } unit)
+        {
+            var current = await caseContentRepository.FindByUnitAsync(unit.Id);
+            if (current is not null && current.CaseEquipmentId == box.Id)
+            {
+                result.Outcome = CaseScanOutcome.AlreadyHere;
+                result.Contents = await BuildCaseContentsAsync(box);
+                return result;
+            }
+
+            if (current is not null)
+            {
+                var other = await equipmentRepository.FindAsync(current.CaseEquipmentId, includeDetails: false);
+                if (!input.MoveFromOtherCase)
+                {
+                    // Not a refusal: moving a device between boxes is normal packing, but it is the user's call.
+                    result.Outcome = CaseScanOutcome.NeedsConfirmation;
+                    result.OtherCaseName = other?.Name;
+                    return result;
+                }
+
+                // The box it leaves has to be in the warehouse too, or its packing list would change behind its back.
+                if (other is not null)
+                {
+                    CaseManager.EnsureNotOut(other, await movementRepository.IsOutOnProjectAsync(other.Id));
+                }
+
+                await caseContentRepository.DeleteAsync(current);
+            }
+        }
+
+        var line = await caseManager.AddAsync(box, target.Equipment.Id, target.Unit?.Id, 1);
+        var isNew = await caseContentRepository.FindAsync(line.Id) is null;
+        if (isNew)
+        {
+            await caseContentRepository.InsertAsync(line);
+        }
+
+        await unitOfWork.SaveChangesAsync();
+
+        result.Outcome = isNew ? CaseScanOutcome.Added : CaseScanOutcome.Increased;
+        result.Quantity = line.Quantity;
+        result.Contents = await BuildCaseContentsAsync(box);
+        return result;
+    }
+
+    private async Task<Equipment> GetCaseAsync(Guid id)
+    {
+        var equipment = await equipmentRepository.GetAsync(id);
+        if (equipment.Type != EquipmentType.Case)
+        {
+            throw new BusinessException(StageTrackErrorCodes.NotACase).WithData("code", equipment.Code);
+        }
+
+        return equipment;
+    }
+
+    private async Task<CaseContent> GetCaseLineAsync(Equipment box, Guid lineId)
+    {
+        var line = await caseContentRepository.GetAsync(lineId);
+        return line.CaseEquipmentId == box.Id ? line : throw new EntityNotFoundException(typeof(CaseContent), lineId);
+    }
+
+    /// <summary>What goes in and out of a case is decided in the warehouse, not while the case is on a job.</summary>
+    private async Task EnsureCaseIsHomeAsync(Equipment box) =>
+        CaseManager.EnsureNotOut(box, await movementRepository.IsOutOnProjectAsync(box.Id));
+
+    private async Task<CaseContentsDto> BuildCaseContentsAsync(Equipment box)
+    {
+        var lines = await caseContentRepository.GetListByCaseAsync(box.Id);
+        var equipment = (await equipmentRepository.GetListByIdsAsync(lines.Select(l => l.EquipmentId).Distinct()))
+            .ToDictionary(e => e.Id);
+        var units = (await unitRepository.GetListByIdsAsync(lines.Where(l => l.UnitId.HasValue).Select(l => l.UnitId!.Value)))
+            .ToDictionary(u => u.Id);
+        var showPrice = await prices.CanSeeAsync();
+
+        var dtoLines = lines.Select(line =>
+        {
+            var item = equipment.GetValueOrDefault(line.EquipmentId);
+            var unit = line.UnitId.HasValue ? units.GetValueOrDefault(line.UnitId.Value) : null;
+            return new CaseContentDto
+            {
+                Id = line.Id,
+                EquipmentId = line.EquipmentId,
+                EquipmentCode = item?.Code ?? "?",
+                EquipmentName = item?.Name ?? "?",
+                UnitId = line.UnitId,
+                UnitInternalRef = unit?.InternalRef,
+                UnitSerialNumber = unit?.SerialNumber,
+                Quantity = line.Quantity,
+                SortOrder = line.SortOrder,
+                WeightKg = item?.WeightKg,
+            };
+        }).ToList();
+
+        var weight = CaseWeight.Of(box.EmptyWeightKg, dtoLines.Select(l => (l.WeightKg, l.Quantity)));
+
+        return new CaseContentsDto
+        {
+            CaseEquipmentId = box.Id,
+            Lines = dtoLines,
+            ItemCount = dtoLines.Sum(l => l.Quantity),
+            EmptyWeightKg = box.EmptyWeightKg,
+            LoadedWeightKg = weight.TotalKg,
+            UnknownWeightCount = weight.UnknownLines,
+            ContentPriceTotal = showPrice
+                ? lines.Sum(l => (equipment.GetValueOrDefault(l.EquipmentId)?.RentalPrice ?? 0) * l.Quantity)
+                : null,
+        };
+    }
 }
 
 public class EquipmentUnitAppService(
@@ -512,6 +758,7 @@ public class EquipmentUnitAppService(
     IEquipmentLabelRepository labelRepository,
     IStockLocationRepository locationRepository,
     IAttachmentRepository attachmentRepository,
+    IWarehouseMovementRepository movementRepository,
     EquipmentUnitManager unitManager,
     LabelManager labelManager,
     AttachmentManager attachmentManager,
@@ -538,7 +785,7 @@ public class EquipmentUnitAppService(
 
     public Task<string> SuggestInternalRefAsync(Guid equipmentId) => unitManager.SuggestInternalRefAsync(equipmentId);
 
-    public async Task<EquipmentUnitDto> CreateAsync(CreateEquipmentUnitDto input)
+    public async Task<EquipmentUnitDto> CreateAsync(CreateEquipmentUnitInput input)
     {
         var equipment = await equipmentRepository.GetAsync(input.EquipmentId);
         var unit = await unitManager.CreateAsync(equipment, input.InternalRef, input.SerialNumber, input.StockLocationId);
@@ -549,13 +796,13 @@ public class EquipmentUnitAppService(
         if (!string.IsNullOrWhiteSpace(input.LabelCode))
         {
             await unitOfWork.SaveChangesAsync();
-            await labelRepository.InsertAsync(await labelManager.AssignAsync(input.LabelCode, LabelType.RentmanQr, null, unit.Id));
+            await labelRepository.InsertAsync(await labelManager.AssignAsync(input.LabelCode, LabelType.ImportedQr, null, unit.Id));
         }
 
         return unit.ToDto(equipment);
     }
 
-    public async Task<EquipmentUnitDetailDto> UpdateAsync(Guid id, UpdateEquipmentUnitDto input)
+    public async Task<EquipmentUnitDetailDto> UpdateAsync(Guid id, UpdateEquipmentUnitInput input)
     {
         var unit = await unitRepository.GetAsync(id);
         await unitManager.ChangeInternalRefAsync(unit, input.InternalRef);
@@ -575,10 +822,21 @@ public class EquipmentUnitAppService(
     public async Task<List<LabelDto>> GetLabelsAsync(Guid id) =>
         (await labelRepository.GetListByUnitAsync(id)).Select(l => l.ToDto()).ToList();
 
+    /// <summary>The device's working life: its scans folded into one line per job (see <see cref="UnitJobHistory"/>).</summary>
+    public async Task<List<UnitJobDto>> GetJobHistoryAsync(Guid id)
+    {
+        await unitRepository.GetAsync(id, includeDetails: false);
+        var jobs = UnitJobHistory.Build(await movementRepository.GetUnitHistoryAsync(id), DateTime.UtcNow);
+        return jobs.Select(j => new UnitJobDto(
+            j.ProjectId, j.ProjectNumber, j.ProjectName, j.CustomerName, j.ProjectStatus, j.PlanStart, j.PlanEnd,
+            j.OutAt, j.OutBy, j.InAt, j.InBy, j.Days, j.State,
+            j.Movements.Select(m => new UnitJobScanDto(m.Id, m.At, m.Action, m.UserName, m.Note)).ToList())).ToList();
+    }
+
     public async Task<EquipmentUnitDetailDto> SetImageAsync(Guid id, UploadFileInput file)
     {
         var unit = await unitRepository.GetAsync(id);
-        var attachment = attachmentManager.Create(OwnerType.Unit, id, file.FileName, file.ContentType, file.Content, imageOnly: true);
+        var attachment = attachmentManager.Create(OwnerType.EquipmentUnit, id, file.FileName, file.ContentType, file.Content, imageOnly: true);
         await attachmentRepository.InsertAsync(attachment);
         if (unit.ImageAttachmentId.HasValue && await attachmentRepository.FindAsync(unit.ImageAttachmentId.Value) is { } old)
         {
@@ -621,7 +879,7 @@ public class EquipmentUnitAppService(
     }
 
     /// <summary>Upsert by internal reference; the optional label column links an existing Rentman label.</summary>
-    public async Task<ImportResultDto> ImportAsync(List<UnitImportRow> rows)
+    public async Task<ImportResultDto> ImportAsync(List<UnitImportInput> rows)
     {
         var locations = await locationRepository.GetListAsync();
         return await importRunner.RunAsync(rows, r => r.Row, async row =>
@@ -652,7 +910,7 @@ public class EquipmentUnitAppService(
                 var target = await labelManager.ResolveAsync(row.LabelCode);
                 if (target?.Unit?.Id != unit.Id)
                 {
-                    await labelRepository.InsertAsync(await labelManager.AssignAsync(row.LabelCode, LabelType.RentmanQr, null, unit.Id));
+                    await labelRepository.InsertAsync(await labelManager.AssignAsync(row.LabelCode, LabelType.ImportedQr, null, unit.Id));
                     await unitOfWork.SaveChangesAsync();
                 }
             }
@@ -753,9 +1011,13 @@ public class LabelAppService(
         return result;
     }
 
-    /// <summary>The label to print: an existing Rentman label first (it is already on the device), then our own.</summary>
-    private static EquipmentLabel? PickLabel(IEnumerable<EquipmentLabel> labels) =>
-        labels.OrderBy(l => l.Type == LabelType.RentmanQr ? 0 : l.Type == LabelType.Qr ? 1 : 2).ThenBy(l => l.CreationTime).FirstOrDefault();
+    /// <summary>
+    /// The label to print for one device or one equipment: an existing Rentman label first (it is already
+    /// stuck on the thing), then one of ours, oldest first. Null means there is none yet, and only then does
+    /// printing create one - a device that already carries a label keeps the code it carries.
+    /// </summary>
+    public static EquipmentLabel? PickLabel(IEnumerable<EquipmentLabel> labels) =>
+        labels.OrderBy(l => l.Type == LabelType.ImportedQr ? 0 : l.Type == LabelType.Qr ? 1 : 2).ThenBy(l => l.CreationTime).FirstOrDefault();
 
     private async Task<(EquipmentLabel? Label, bool IsNew)> GetOrCreateAsync(EquipmentLabel? existing, Equipment equipment, EquipmentUnit? unit, bool create)
     {
@@ -793,7 +1055,7 @@ public class LabelTemplateAppService(
     public async Task<List<LabelTemplateDto>> GetListAsync() =>
         (await templateRepository.GetListAsync()).Select(t => t.ToDto()).ToList();
 
-    public async Task<LabelTemplateDto> CreateAsync(CreateUpdateLabelTemplateDto input)
+    public async Task<LabelTemplateDto> CreateAsync(CreateUpdateLabelTemplateInput input)
     {
         var template = new LabelTemplate(Guid.CreateVersion7(), input.Name.Trim());
         Apply(template, input);
@@ -810,7 +1072,7 @@ public class LabelTemplateAppService(
         return template.ToDto();
     }
 
-    public async Task<LabelTemplateDto> UpdateAsync(Guid id, CreateUpdateLabelTemplateDto input)
+    public async Task<LabelTemplateDto> UpdateAsync(Guid id, CreateUpdateLabelTemplateInput input)
     {
         var template = await templateRepository.GetAsync(id);
         Apply(template, input);
@@ -824,7 +1086,7 @@ public class LabelTemplateAppService(
 
     public async Task DeleteAsync(Guid id) => await templateRepository.DeleteAsync(await templateRepository.GetAsync(id));
 
-    private static void Apply(LabelTemplate template, CreateUpdateLabelTemplateDto input)
+    private static void Apply(LabelTemplate template, CreateUpdateLabelTemplateInput input)
     {
         template.Update(input.Name.Trim(), input.WidthMm, input.HeightMm, input.QrSizeMm, input.FontSizePt);
         template.SetFields(input.ShowName, input.ShowBrand, input.ShowModel, input.ShowCode, input.ShowInternalRef,
@@ -839,14 +1101,14 @@ public class StockLocationAppService(
     public async Task<List<StockLocationDto>> GetListAsync() =>
         (await locationRepository.GetListAsync()).Select(l => l.ToDto()).ToList();
 
-    public async Task<StockLocationDto> CreateAsync(CreateUpdateStockLocationDto input)
+    public async Task<StockLocationDto> CreateAsync(CreateUpdateStockLocationInput input)
     {
         var location = new StockLocation(Guid.CreateVersion7(), input.Name.Trim(), input.Type, input.Address, input.City);
         await locationRepository.InsertAsync(location);
         return location.ToDto();
     }
 
-    public async Task<StockLocationDto> UpdateAsync(Guid id, CreateUpdateStockLocationDto input)
+    public async Task<StockLocationDto> UpdateAsync(Guid id, CreateUpdateStockLocationInput input)
     {
         var location = await locationRepository.GetAsync(id);
         location.Update(input.Name.Trim(), input.Type, input.Address, input.City, input.IsActive);

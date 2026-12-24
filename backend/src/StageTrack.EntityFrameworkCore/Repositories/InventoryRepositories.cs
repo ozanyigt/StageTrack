@@ -146,6 +146,28 @@ public class EquipmentFolderRepository(StageTrackDbContext dbContext) : EfReposi
             .ToDictionaryAsync(x => x.FolderId, x => x.Count, cancellationToken);
 }
 
+public class CaseContentRepository(StageTrackDbContext dbContext) : EfRepository<CaseContent>(dbContext), ICaseContentRepository
+{
+    public Task<List<CaseContent>> GetListByCaseAsync(Guid caseEquipmentId, CancellationToken cancellationToken = default) =>
+        DbSet.Where(c => c.CaseEquipmentId == caseEquipmentId).OrderBy(c => c.SortOrder).ToListAsync(cancellationToken);
+
+    public Task<CaseContent?> FindByUnitAsync(Guid unitId, CancellationToken cancellationToken = default) =>
+        DbSet.FirstOrDefaultAsync(c => c.UnitId == unitId, cancellationToken);
+
+    public async Task<Dictionary<Guid, (Guid CaseEquipmentId, string CaseCode, string CaseName)>> GetCasesOfUnitsAsync(
+        IReadOnlyCollection<Guid> unitIds, CancellationToken cancellationToken = default)
+    {
+        var ids = unitIds.Distinct().ToList();
+        var rows = await (from content in DbSet.Where(c => c.UnitId != null && ids.Contains(c.UnitId!.Value))
+                          join equipment in DbContext.Equipment on content.CaseEquipmentId equals equipment.Id
+                          select new { UnitId = content.UnitId!.Value, equipment.Id, equipment.Code, equipment.Name })
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        return rows.ToDictionary(r => r.UnitId, r => (r.Id, r.Code, r.Name));
+    }
+}
+
 public class EquipmentUnitRepository(StageTrackDbContext dbContext) : EfRepository<EquipmentUnit>(dbContext), IEquipmentUnitRepository
 {
     public Task<bool> InternalRefExistsAsync(Guid equipmentId, string internalRef, Guid? excludeId = null, CancellationToken cancellationToken = default) =>
@@ -196,8 +218,6 @@ public class EquipmentUnitRepository(StageTrackDbContext dbContext) : EfReposito
     public Task<bool> AnyInStockLocationAsync(Guid stockLocationId, CancellationToken cancellationToken = default) =>
         DbSet.AnyAsync(u => u.StockLocationId == stockLocationId && !u.IsArchived, cancellationToken);
 
-    public Task<int> CountOutOnProjectAsync(Guid projectId, CancellationToken cancellationToken = default) =>
-        DbSet.CountAsync(u => u.CurrentProjectId == projectId, cancellationToken);
 
     public Task<Dictionary<UnitStatus, int>> GetStatusCountsAsync(Guid? equipmentId = null, CancellationToken cancellationToken = default) =>
         DbSet.Where(u => !u.IsArchived && (equipmentId == null || u.EquipmentId == equipmentId))
@@ -291,7 +311,10 @@ public class EquipmentLabelRepository(StageTrackDbContext dbContext) : EfReposit
         DbSet.Where(l => l.UnitId == unitId).OrderBy(l => l.Code).ToListAsync(cancellationToken);
 
     public Task<List<string>> GetCodesByTypeAsync(LabelType type, CancellationToken cancellationToken = default) =>
-        DbSet.IgnoreQueryFilters().Where(l => l.Type == type).Select(l => l.Code).ToListAsync(cancellationToken);
+        // Was IgnoreQueryFilters: every tenant's codes, materialised on every label creation, to compute one
+        // number. The codes carry the firm's workspace id and the unique index is per company, so the firm's own
+        // codes are the only ones that can collide - and that is what the company filter already gives.
+        DbSet.Where(l => l.Type == type).Select(l => l.Code).ToListAsync(cancellationToken);
 
     public Task<List<EquipmentLabel>> GetListByUnitsAsync(IReadOnlyCollection<Guid> unitIds, CancellationToken cancellationToken = default)
     {

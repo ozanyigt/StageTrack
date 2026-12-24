@@ -17,7 +17,7 @@ internal static class ObjectMapping
     public static CompanyDto ToDto(this Company c) => new()
     {
         Id = c.Id, Name = c.Name, Code = c.Code, DefaultCurrency = c.DefaultCurrency,
-        DefaultVatRate = c.DefaultVatRate, CountryCode = c.CountryCode
+        DefaultVatPercent = c.DefaultVatPercent, CountryCode = c.CountryCode
     };
 
     public static EquipmentFolderDto ToDto(this EquipmentFolder f) => new()
@@ -167,7 +167,7 @@ internal static class ObjectMapping
         dto.Name = p.Name;
         dto.CustomerId = p.CustomerId;
         dto.CustomerName = customerName;
-        dto.Venue = p.Venue;
+        dto.VenueName = p.VenueName;
         dto.PlanStart = p.PlanStart;
         dto.PlanEnd = p.PlanEnd;
         dto.UseStart = p.UseStart;
@@ -218,7 +218,11 @@ internal static class ObjectMapping
         OutQuantity = o.OutQuantity,
         AlreadyScanned = o.AlreadyScanned,
         Warnings = o.Warnings,
-        RequiresConfirmation = o.RequiresConfirmation
+        RequiresConfirmation = o.RequiresConfirmation,
+        CaseName = o.CaseName,
+        CaseLines = o.CaseLines
+            .Select(l => new CaseScanLineDto { Label = l.Label, Quantity = l.Quantity, Moved = l.Moved, Reason = l.Reason })
+            .ToList()
     };
 
     public static RentalFactorProfileDto ToDto(this RentalFactorProfile p) => new()

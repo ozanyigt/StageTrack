@@ -25,7 +25,7 @@ export interface Company {
   name: string;
   code: string;
   defaultCurrency: string;
-  defaultVatRate: number;
+  defaultVatPercent: number;
   countryCode: string;
 }
 
@@ -58,25 +58,25 @@ export interface LoginResult {
 }
 
 // Inventory
-export const EQUIPMENT_TYPES = ['Physical', 'Consumable', 'Sale'] as const;
+export const EQUIPMENT_TYPES = ['Physical', 'Consumable', 'ForSale', 'Case'] as const;
 export type EquipmentType = (typeof EQUIPMENT_TYPES)[number];
 
 export const UNIT_STATUSES = ['InStock', 'OnProject', 'InRepair', 'Lost'] as const;
 export type UnitStatus = (typeof UNIT_STATUSES)[number];
 
-export const LABEL_TYPES = ['RentmanQr', 'Qr', 'Barcode', 'Rfid'] as const;
+export const LABEL_TYPES = ['ImportedQr', 'Qr', 'Barcode', 'Rfid'] as const;
 export type LabelType = (typeof LABEL_TYPES)[number];
 
-export const STOCK_LOCATION_TYPES = ['Warehouse', 'StorageLocation'] as const;
+export const STOCK_LOCATION_TYPES = ['Warehouse', 'Storage'] as const;
 export type StockLocationType = (typeof STOCK_LOCATION_TYPES)[number];
 
 export const RELATION_KINDS = ['Content', 'Accessory', 'Alternative'] as const;
 export type RelationKind = (typeof RELATION_KINDS)[number];
 
 /** The trade a product belongs to; the firm tags folders, not products. */
-export type EquipmentDiscipline = 'Led' | 'Sound' | 'Light' | 'Truss' | 'Scaff';
+export type EquipmentDiscipline = 'Led' | 'Video' | 'Sound' | 'Light' | 'Truss' | 'Scaffold';
 
-export const EQUIPMENT_DISCIPLINES: EquipmentDiscipline[] = ['Led', 'Sound', 'Light', 'Truss', 'Scaff'];
+export const EQUIPMENT_DISCIPLINES: EquipmentDiscipline[] = ['Led', 'Video', 'Sound', 'Light', 'Truss', 'Scaffold'];
 
 export interface EquipmentFolder {
   id: Guid;
@@ -125,6 +125,62 @@ export interface Equipment {
   purchaseSupplierName?: string | null;
   /** Cases/sets whose default content includes this equipment. */
   containedIn: EquipmentRef[];
+}
+
+/** One line of what is in a case: a named device, or a count of something. */
+export interface CaseContentLine {
+  id: Guid;
+  equipmentId: Guid;
+  equipmentCode: string;
+  equipmentName: string;
+  unitId?: Guid | null;
+  unitInternalRef?: string | null;
+  unitSerialNumber?: string | null;
+  quantity: number;
+  sortOrder: number;
+  /** Weight of one piece. */
+  weightKg?: number | null;
+}
+
+export interface CaseContents {
+  caseEquipmentId: Guid;
+  lines: CaseContentLine[];
+  itemCount: number;
+  emptyWeightKg?: number | null;
+  /** Empty weight plus everything inside; a lower bound when unknownWeightCount is not zero. */
+  loadedWeightKg: number;
+  /** Lines whose equipment has no weight entered, so the loaded weight is "at least". */
+  unknownWeightCount: number;
+  /** Catalogue price of the contents; information only, never the case's own price. */
+  contentPriceTotal?: number | null;
+}
+
+export const CASE_SCAN_OUTCOMES = ['Added', 'Increased', 'AlreadyHere', 'NeedsConfirmation'] as const;
+export type CaseScanOutcome = (typeof CASE_SCAN_OUTCOMES)[number];
+
+/** What one scan at an open case did. */
+export interface CaseScanResult {
+  outcome: CaseScanOutcome;
+  equipmentCode: string;
+  equipmentName: string;
+  unitInternalRef?: string | null;
+  /** The case it has to be taken out of first; set when the outcome is a question. */
+  otherCaseName?: string | null;
+  quantity: number;
+  /** The whole content after the scan; null while the question is unanswered. */
+  contents?: CaseContents | null;
+}
+
+/** A device offered to a case, with the reason it may not be free. */
+export interface CaseUnitOption {
+  unitId: Guid;
+  internalRef: string;
+  serialNumber?: string | null;
+  status: UnitStatus;
+  stockLocationName?: string | null;
+  inCaseName?: string | null;
+  onProjectName?: string | null;
+  isAvailable: boolean;
 }
 
 export interface EquipmentRef {
@@ -356,6 +412,36 @@ export interface Customer {
 }
 
 // Projects
+export const UNIT_JOB_STATES = ['Out', 'Returned', 'Overdue'] as const;
+export type UnitJobState = (typeof UNIT_JOB_STATES)[number];
+
+/** One scan under a job row of a device's working life. */
+export interface UnitJobScan {
+  id: Guid;
+  at: string;
+  action: MovementAction;
+  userName?: string | null;
+  note?: string | null;
+}
+
+/** A device's stay on one job: out, back, and how long it was on site. */
+export interface UnitJob {
+  projectId: Guid;
+  projectNumber?: number | null;
+  projectName?: string | null;
+  customerName?: string | null;
+  projectStatus?: ProjectStatus | null;
+  planStart?: string | null;
+  planEnd?: string | null;
+  outAt?: string | null;
+  outBy?: string | null;
+  inAt?: string | null;
+  inBy?: string | null;
+  days: number;
+  state: UnitJobState;
+  scans: UnitJobScan[];
+}
+
 export const PROJECT_STATUSES = ['Draft', 'Pending', 'Confirmed', 'Prepped', 'OnLocation', 'Returned', 'Cancelled'] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
@@ -365,7 +451,7 @@ export interface ProjectListItem {
   name: string;
   customerId?: Guid | null;
   customerName?: string | null;
-  venue?: string | null;
+  venueName?: string | null;
   planStart: string;
   planEnd: string;
   useStart?: string | null;
@@ -468,7 +554,7 @@ export interface PackingSlip {
   projectNumber: number;
   projectName: string;
   customerName?: string | null;
-  venue?: string | null;
+  venueName?: string | null;
   accountManagerName?: string | null;
   paymentTerms?: string | null;
   planStart: string;
@@ -493,7 +579,7 @@ export interface CrewDirectoryEntry {
 export interface ProjectInput {
   name: string;
   customerId?: Guid | null;
-  venue?: string | null;
+  venueName?: string | null;
   planStart: string;
   planEnd: string;
   useStart?: string | null;
@@ -508,8 +594,19 @@ export interface ProjectInput {
 
 // Warehouse
 export type ScanDirection = 'Out' | 'In';
-export type ScanWarning = 'NotPlanned' | 'OverPlanned';
-export const MOVEMENT_ACTIONS = ['CheckOut', 'CheckIn', 'LabelAssigned', 'ProjectStatusChanged', 'TransferOut', 'TransferIn'] as const;
+export type ScanWarning = 'NotPlanned' | 'OverPlanned' | 'InsideCase' | 'CaseContentUnavailable' | 'CaseReturnIncomplete';
+
+export const CASE_SKIP_REASONS = ['OnAnotherProject', 'NotAvailable', 'NotOut', 'AlreadyOut'] as const;
+export type CaseSkipReason = (typeof CASE_SKIP_REASONS)[number];
+
+/** One line of a scanned case: what travelled with the box, and what did not. */
+export interface CaseScanLine {
+  label: string;
+  quantity: number;
+  moved: boolean;
+  reason?: CaseSkipReason | null;
+}
+export const MOVEMENT_ACTIONS = ['CheckedOut', 'CheckedIn', 'LabelAssigned', 'ProjectStatusChanged', 'TransferredOut', 'TransferredIn'] as const;
 export type MovementAction = (typeof MOVEMENT_ACTIONS)[number];
 
 export interface ScanResult {
@@ -527,6 +624,10 @@ export interface ScanResult {
   warnings: ScanWarning[];
   /** Nothing recorded: ask "not on the quote / more than planned — add it?", then scan again with allowUnplanned. */
   requiresConfirmation: boolean;
+  /** The case the scanned device is packed in; set with the InsideCase warning. */
+  caseName?: string | null;
+  /** What happened to each line of a scanned case; empty for a normal scan. */
+  caseLines: CaseScanLine[];
 }
 
 export interface ScanSheetSection {
@@ -567,7 +668,7 @@ export interface ScanSheet {
   name: string;
   status: ProjectStatus;
   customerName?: string | null;
-  venue?: string | null;
+  venueName?: string | null;
   planStart: string;
   planEnd: string;
   /** Statuses the warehouse may set: Prepped, OnLocation, Returned. */
@@ -593,7 +694,7 @@ export interface PackingList {
   name: string;
   status: ProjectStatus;
   customerName?: string | null;
-  venue?: string | null;
+  venueName?: string | null;
   planStart: string;
   planEnd: string;
   lines: PackingLine[];
@@ -705,7 +806,7 @@ export interface Quote extends QuoteListItem {
   rentalDays: number;
   factor: number;
   discountPercent: number;
-  vatRate: number;
+  vatPercent: number;
   notes?: string | null;
   subtotal: number;
   discountAmount: number;
@@ -713,7 +814,7 @@ export interface Quote extends QuoteListItem {
   vatAmount: number;
   isEditable: boolean;
   lines: QuoteLine[];
-  venue?: string | null;
+  venueName?: string | null;
   useStart?: string | null;
   useEnd?: string | null;
   customer?: Customer | null;
@@ -745,7 +846,7 @@ export interface QuoteHeaderInput {
   issueDate: string;
   validUntil?: string | null;
   discountPercent: number;
-  vatRate: number;
+  vatPercent: number;
   notes?: string | null;
   rentalDays: number;
   rentalFactorProfileId?: Guid | null;
@@ -903,7 +1004,7 @@ export interface Inspection {
 }
 
 // Collaboration (notes, tasks, files of equipment, devices and projects)
-export type OwnerType = 'Equipment' | 'Unit' | 'Project';
+export type OwnerType = 'Equipment' | 'EquipmentUnit' | 'Project';
 
 export interface Note {
   id: Guid;
@@ -955,7 +1056,7 @@ export interface ImportResult {
   errors: ImportError[];
 }
 
-export interface EquipmentImportRow {
+export interface EquipmentImportInput {
   row: number;
   code?: string | null;
   name?: string | null;
@@ -973,7 +1074,7 @@ export interface EquipmentImportRow {
   notes?: string | null;
 }
 
-export interface UnitImportRow {
+export interface UnitImportInput {
   row: number;
   equipmentCode?: string | null;
   internalRef?: string | null;
@@ -983,7 +1084,7 @@ export interface UnitImportRow {
   labelCode?: string | null;
 }
 
-export interface CustomerImportRow {
+export interface CustomerImportInput {
   row: number;
   name?: string | null;
   taxNumber?: string | null;
@@ -1050,7 +1151,7 @@ export interface HostSummary {
 }
 
 /** Add-on modules a firm can be given; the names the server knows. */
-export const TENANT_MODULES = ['Led'] as const;
+export const TENANT_MODULES = ['Design'] as const;
 export type TenantModule = (typeof TENANT_MODULES)[number];
 
 export interface TenantInput {
@@ -1072,7 +1173,7 @@ export interface TenantLocationInput {
   name: string;
   code: string;
   currency: string;
-  vatRate: number;
+  vatPercent: number;
   countryCode: string;
   rentmanWorkspaceId?: number | null;
   warehouseName?: string | null;

@@ -16,7 +16,6 @@ import {
   LogoutOutlined,
   MoonOutlined,
   ProjectOutlined,
-  ScanOutlined,
   SettingOutlined,
   SunOutlined,
   TagsOutlined,
@@ -76,7 +75,7 @@ export function AppLayout() {
       permission: Permissions.Warehouse,
       children: [
         { key: '/warehouse', icon: <AppstoreOutlined />, label: t('nav.warehouseBoard') },
-        { key: '/warehouse/scan', icon: <ScanOutlined />, label: t('nav.scan'), permission: Permissions.WarehouseScan },
+        // Scanning is not a menu entry: it always belongs to one job, and the board is where a job is picked.
         { key: '/warehouse/movements', icon: <HistoryOutlined />, label: t('nav.movements') },
       ].filter((i) => !('permission' in i) || can(i.permission as string)),
     },
@@ -101,21 +100,21 @@ export function AppLayout() {
       key: 'draft',
       icon: <BgColorsOutlined />,
       label: t('nav.quoteDraft'),
-      permission: Permissions.Led,
+      permission: Permissions.Design,
       children: [
         // Five doors, one page: the trade is in the URL, so each is a link of its own.
-        { key: '/draft/design/led', icon: <BorderOuterOutlined />, label: t('nav.designLed'), permission: Permissions.LedDesign },
-        { key: '/draft/design/sound', icon: <SoundOutlined />, label: t('nav.designSound'), permission: Permissions.LedDesign },
-        { key: '/draft/design/light', icon: <BulbOutlined />, label: t('nav.designLight'), permission: Permissions.LedDesign },
-        { key: '/draft/design/truss', icon: <ColumnHeightOutlined />, label: t('nav.designTruss'), permission: Permissions.LedDesign },
-        { key: '/draft/design/scaff', icon: <TableOutlined />, label: t('nav.designScaff'), permission: Permissions.LedDesign },
-        { key: '/draft/pixel-map', icon: <AppstoreOutlined />, label: t('nav.ledPixelMap'), permission: Permissions.LedDesign },
-        { key: '/draft/simulation', icon: <NodeIndexOutlined />, label: t('nav.ledSimulation'), permission: Permissions.LedDesign },
-        { key: '/draft/stage', icon: <BuildOutlined />, label: t('nav.ledStage'), permission: Permissions.LedDesign },
-        { key: '/draft/power', icon: <ThunderboltOutlined />, label: t('nav.totalPower'), permission: Permissions.LedDesign },
-        { key: '/draft/plan', icon: <PrinterOutlined />, label: t('plan.title'), permission: Permissions.LedDesign },
+        { key: '/draft/design/led', icon: <BorderOuterOutlined />, label: t('nav.designLed'), permission: Permissions.DesignDraft },
+        { key: '/draft/design/sound', icon: <SoundOutlined />, label: t('nav.designSound'), permission: Permissions.DesignDraft },
+        { key: '/draft/design/light', icon: <BulbOutlined />, label: t('nav.designLight'), permission: Permissions.DesignDraft },
+        { key: '/draft/design/truss', icon: <ColumnHeightOutlined />, label: t('nav.designTruss'), permission: Permissions.DesignDraft },
+        { key: '/draft/design/scaff', icon: <TableOutlined />, label: t('nav.designScaff'), permission: Permissions.DesignDraft },
+        { key: '/draft/pixel-map', icon: <AppstoreOutlined />, label: t('nav.ledPixelMap'), permission: Permissions.DesignDraft },
+        { key: '/draft/simulation', icon: <NodeIndexOutlined />, label: t('nav.ledSimulation'), permission: Permissions.DesignDraft },
+        { key: '/draft/stage', icon: <BuildOutlined />, label: t('nav.ledStage'), permission: Permissions.DesignDraft },
+        { key: '/draft/power', icon: <ThunderboltOutlined />, label: t('nav.totalPower'), permission: Permissions.DesignDraft },
+        { key: '/draft/plan', icon: <PrinterOutlined />, label: t('plan.title'), permission: Permissions.DesignDraft },
         { key: '/draft/stock', icon: <InboxOutlined />, label: t('nav.ledStock') },
-        { key: '/draft/logistics', icon: <TruckOutlined />, label: t('nav.ledLogistics'), permission: Permissions.LedTransport },
+        { key: '/draft/logistics', icon: <TruckOutlined />, label: t('nav.ledLogistics'), permission: Permissions.DesignTransport },
       ].filter((i) => !('permission' in i) || can(i.permission as string)),
     },
     { key: '/customers', icon: <TeamOutlined />, label: t('nav.customers'), permission: Permissions.Customers },
@@ -144,7 +143,7 @@ export function AppLayout() {
 
   const path = location.pathname;
   const selected =
-    ['/warehouse/scan', '/warehouse/movements', '/equipment/archive',
+    ['/warehouse/movements', '/equipment/archive',
       '/draft/design/led', '/draft/design/sound', '/draft/design/light', '/draft/design/truss', '/draft/design/scaff',
       '/draft/pixel-map', '/draft/simulation', '/draft/stage', '/draft/power', '/draft/plan', '/draft/stock', '/draft/logistics',
       '/maintenance/repairs', '/settings/users', '/settings/roles', '/settings/rental-factors', '/settings/stock-locations', '/settings/label-templates', '/settings/audit-log', '/settings/firm', '/calendar']

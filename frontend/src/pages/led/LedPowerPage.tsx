@@ -1,11 +1,11 @@
 import { Alert, Card, Col, Empty, Flex, Row, Statistic, Table, Tag, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ledApi } from '../../api/endpoints';
-import type { DistributionDto, PhaseDto } from '../../api/ledTypes';
+import { draftApi } from '../../api/endpoints';
+import type { DistributionDto, PhaseDto } from '../../api/designTypes';
 import { equipmentApi } from '../../api/endpoints';
 import type { EquipmentDiscipline } from '../../api/types';
-import { useLedJob, type JobLine } from './useLedJob';
+import { useDraftJob, type JobLine } from '../draft/useDraftJob';
 
 /** What one trade comes to once its lines are added up. */
 interface TradeRow {
@@ -25,10 +25,10 @@ interface TradeRow {
  */
 export function LedPowerPage() {
   const { t } = useTranslation();
-  const { job, evaluation, panelById } = useLedJob();
-  const settings = useQuery({ queryKey: ['led-settings'], queryFn: () => ledApi.settings() });
-  const processors = useQuery({ queryKey: ['led-inventory', 'Processor', undefined], queryFn: () => ledApi.processors() });
-  const extenders = useQuery({ queryKey: ['led-inventory', 'Extender', undefined], queryFn: () => ledApi.extenders() });
+  const { job, evaluation, panelById } = useDraftJob();
+  const settings = useQuery({ queryKey: ['led-settings'], queryFn: () => draftApi.settings() });
+  const processors = useQuery({ queryKey: ['led-inventory', 'Processor', undefined], queryFn: () => draftApi.processors() });
+  const extenders = useQuery({ queryKey: ['led-inventory', 'Extender', undefined], queryFn: () => draftApi.extenders() });
 
   const result = evaluation.data;
   const power = result?.job.power;
@@ -38,7 +38,7 @@ export function LedPowerPage() {
   const equipmentPower = useQuery({
     queryKey: ['equipment-power', job.voltage, job.mode, lines],
     queryFn: () =>
-      ledApi.equipmentPower({
+      draftApi.equipmentPower({
         voltage: job.voltage,
         mode: job.mode,
         lines: lines.map((l) => ({ id: l.id, equipmentId: l.equipmentId, count: l.count })),
@@ -58,7 +58,7 @@ export function LedPowerPage() {
     const row = equipmentPower.data?.lines.find((r) => r.id === line.id);
     const current = map.get(line.discipline) ?? { watt: 0, currentA: 0, circuits: 0, weightKg: 0, count: 0 };
     map.set(line.discipline, {
-      watt: current.watt + (row?.watt ?? 0),
+      watt: current.watt + (row?.powerW ?? 0),
       currentA: current.currentA + (row?.currentA ?? 0),
       circuits: current.circuits + (row?.circuits ?? 0),
       weightKg: current.weightKg + (row?.weightKg ?? 0),
@@ -68,7 +68,7 @@ export function LedPowerPage() {
   }, new Map<EquipmentDiscipline, { watt: number; currentA: number; circuits: number; weightKg: number; count: number }>());
 
   const tradeTotals = equipmentPower.data?.total;
-  const grandWatt = (power?.totalWattMax ?? 0) + (tradeTotals?.watt ?? 0);
+  const grandWatt = (power?.totalPowerMaxW ?? 0) + (tradeTotals?.powerW ?? 0);
   const grandCircuits = (power?.totalCircuits ?? 0) + (tradeTotals?.circuits ?? 0);
   const deviceName = (id: string) =>
     [...(processors.data ?? []), ...(extenders.data ?? [])].find((d) => d.equipmentId === id)?.code ?? id;
@@ -90,8 +90,8 @@ export function LedPowerPage() {
         <Flex gap={32} wrap>
           <Statistic title={t('draft.grandWatt')} value={Math.round(grandWatt)} suffix="W" />
           <Statistic title={t('draft.grandCircuits')} value={grandCircuits} />
-          <Statistic title={t('draft.ledShare')} value={Math.round(power?.totalWattMax ?? 0)} suffix="W" />
-          <Statistic title={t('draft.tradeShare')} value={Math.round(tradeTotals?.watt ?? 0)} suffix="W" />
+          <Statistic title={t('draft.ledShare')} value={Math.round(power?.totalPowerMaxW ?? 0)} suffix="W" />
+          <Statistic title={t('draft.tradeShare')} value={Math.round(tradeTotals?.powerW ?? 0)} suffix="W" />
           <Statistic title={t('draft.tradeWeight')} value={Math.round(tradeTotals?.weightKg ?? 0)} suffix="kg" />
         </Flex>
       </Card>
@@ -99,7 +99,7 @@ export function LedPowerPage() {
       {settings.data && (
         <Typography.Paragraph type="secondary">
           {t('led.constants', {
-            fuse: settings.data.fuseAmpere,
+            fuse: settings.data.fuseA,
             derating: settings.data.deratingPercent,
             perSocapex: settings.data.circuitsPerSocapex,
             factor: settings.data.powerFactor,
@@ -112,8 +112,8 @@ export function LedPowerPage() {
           <Card size="small" title={t('led.jobTotals')} loading={evaluation.isFetching}>
             {power ? (
               <Flex gap={24} wrap>
-                <Statistic title={t('led.wattMax')} value={Math.round(power.totalWattMax)} suffix="W" />
-                <Statistic title={t('led.wattAvg')} value={Math.round(power.totalWattAvg)} suffix="W" />
+                <Statistic title={t('led.powerMaxW')} value={Math.round(power.totalPowerMaxW)} suffix="W" />
+                <Statistic title={t('led.powerAvgW')} value={Math.round(power.totalPowerAvgW)} suffix="W" />
                 <Statistic title={t('led.current')} value={power.totalCurrentA.toFixed(1)} suffix="A" />
                 <Statistic title={t('led.circuits')} value={power.totalCircuits} />
                 <Statistic title={t('led.socapex')} value={power.totalSocapex} />
@@ -151,7 +151,7 @@ export function LedPowerPage() {
               <Flex gap={8} wrap>
                 {power.distribution.map((d: DistributionDto) => (
                   <Tag key={d.optionId} color={d.unitsNeeded > 0 ? 'blue' : undefined}>
-                    {d.optionId.toUpperCase()} · {d.ampsPerPhase} A → {t('led.units', { count: d.unitsNeeded })}
+                    {d.optionId.toUpperCase()} · {d.perPhaseA} A → {t('led.units', { count: d.unitsNeeded })}
                   </Tag>
                 ))}
               </Flex>
@@ -227,7 +227,7 @@ export function LedPowerPage() {
                     render: (_: unknown, l: JobLine) => {
                       const row = equipmentPower.data?.lines.find((r) => r.id === l.id);
                       // "found: false" is the server saying it has no power for this product, not that it draws none.
-                      return row?.found ? Math.round(row.watt).toLocaleString() : <Typography.Text type="secondary">{t('draft.noPower')}</Typography.Text>;
+                      return row?.found ? Math.round(row.powerW).toLocaleString() : <Typography.Text type="secondary">{t('draft.noPower')}</Typography.Text>;
                     },
                   },
                   {
@@ -264,7 +264,7 @@ export function LedPowerPage() {
                   },
                 },
                 { title: t('led.panelCountShort'), align: 'end', render: (_: unknown, s) => s.power?.panelCount ?? '—' },
-                { title: t('led.watt'), align: 'end', render: (_: unknown, s) => (s.power ? Math.round(s.power.totalWattMax) : '—') },
+                { title: t('led.watt'), align: 'end', render: (_: unknown, s) => (s.power ? Math.round(s.power.totalPowerMaxW) : '—') },
                 {
                   title: t('led.panelsPerCircuit'),
                   align: 'end',

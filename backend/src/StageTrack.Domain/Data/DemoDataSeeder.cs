@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using StageTrack.Companies;
 using StageTrack.Customers;
+using StageTrack.Design;
 using StageTrack.Identity;
 using StageTrack.Inventory;
 using StageTrack.Maintenance;
@@ -55,6 +56,7 @@ public class DemoDataSeeder(
     IUnitInspectionRepository inspectionRepository,
     LabelTemplateManager labelTemplateManager,
     ILabelTemplateRepository labelTemplateRepository,
+    IEquipmentLedSpecRepository specRepository,
     IUnitOfWork unitOfWork,
     ICurrentCompany currentCompany,
     ILogger<DemoDataSeeder> logger)
@@ -84,6 +86,9 @@ public class DemoDataSeeder(
     {
         if (await tenantRepository.CodeExistsAsync("STARAS"))
         {
+            // The demo set is already there; only what it is still missing is added.
+            await SeedVideoTradeAsync();
+            await SeedDesignDataAsync();
             return;
         }
 
@@ -93,6 +98,10 @@ public class DemoDataSeeder(
         var tenant = await tenantManager.CreateAsync("Staras (demo)", "STARAS");
         tenant.Update(tenant.Name, "Demo Yönetici", "admin@demo.local", null, null);
         tenant.SetSubscription("Kurumsal", DateTime.Today.AddMonths(-1), null, null, null);
+
+        // The demo firm bought the add-on modules; without this the quote-draft screens are hidden from it and
+        // the demo looks like half a product.
+        tenant.SetModules(TenantModules.All);
         await tenantRepository.InsertAsync(tenant);
         await unitOfWork.SaveChangesAsync();
         _tenantId = tenant.Id;
@@ -119,9 +128,271 @@ public class DemoDataSeeder(
             await SeedDubaiAsync(ae);
         }
 
+        await SeedVideoTradeAsync();
+        await SeedDesignDataAsync();
+
         logger.LogInformation("Demo data seeded. Turkish label codes {First} … {Last}.",
             LabelCodeParser.Format(TurkeyRentmanWorkspace, false, FirstLabelNumber.ToString()),
             LabelCodeParser.Format(TurkeyRentmanWorkspace, false, "9002xx"));
+    }
+
+    /// <summary>Folders of the demo set that the video trade needs, by the name they were created with.</summary>
+    private const string VideoFolderName = "VIDEO";
+    private const string LedFolderName = "Led Screen";
+    private const string ProcessorFolderName = "Processor";
+
+    /// <summary>The processors and the fibre converter, which belong beside the screens rather than under LED.</summary>
+    private static readonly string[] ProcessorCodes = ["VID-053", "VID-054", "VID-055"];
+
+    /// <summary>
+    /// Puts the video trade on a demo set that was seeded before it existed: VIDEO becomes video, Led Screen stays
+    /// LED underneath it, and the processors move into a folder of their own. Runs on every start and writes only
+    /// what is not already so, because the firm may have arranged these folders differently since.
+    /// </summary>
+    private async Task SeedVideoTradeAsync()
+    {
+        var tenant = (await tenantRepository.GetListAsync()).FirstOrDefault(t => t.Code == "STARAS");
+        if (tenant is null)
+        {
+            return;
+        }
+
+        foreach (var company in await companyRepository.GetListByTenantAsync(tenant.Id))
+        {
+            using (currentCompany.Change(company.Id))
+            {
+                await SeedVideoTradeForCompanyAsync();
+            }
+        }
+    }
+
+    private async Task SeedVideoTradeForCompanyAsync()
+    {
+        var folders = await folderRepository.GetListAsync();
+        if (folders.FirstOrDefault(f => f.ParentId is null && f.Name == VideoFolderName) is not { } video)
+        {
+            return;
+        }
+
+        var changed = new List<string>();
+
+        if (video.Discipline is null)
+        {
+            video.SetDiscipline(EquipmentDiscipline.Video);
+            changed.Add(VideoFolderName);
+        }
+
+        // Without its own tag the LED screens would follow VIDEO upwards and leave the LED screens.
+        if (folders.FirstOrDefault(f => f.ParentId == video.Id && f.Name == LedFolderName) is { Discipline: null } led)
+        {
+            led.SetDiscipline(EquipmentDiscipline.Led);
+            changed.Add(LedFolderName);
+        }
+
+        var processorFolder = folders.FirstOrDefault(f => f.ParentId == video.Id && f.Name == ProcessorFolderName);
+        if (processorFolder is null)
+        {
+            processorFolder = await folderManager.CreateAsync(ProcessorFolderName, video.Id);
+            await folderRepository.InsertAsync(processorFolder);
+            changed.Add(ProcessorFolderName);
+        }
+
+        foreach (var code in ProcessorCodes)
+        {
+            if (await equipmentRepository.FindByCodeAsync(code) is { } equipment && equipment.FolderId != processorFolder.Id)
+            {
+                equipment.Update(equipment.Name, equipment.Brand, equipment.Model, processorFolder.Id, equipment.Type,
+                    equipment.CountryOfOrigin, equipment.Notes);
+                changed.Add(code);
+            }
+        }
+
+        if (changed.Count == 0)
+        {
+            return;
+        }
+
+        await unitOfWork.SaveChangesAsync();
+        logger.LogInformation("Demo video trade put in place: {Changed}.", string.Join(", ", changed));
+    }
+
+    // ---- The LED side of the inventory ----------------------------------------------------------------------
+
+    /// <summary>Labels of the gear created by the design pass, well clear of the 900.000 block of the main set.</summary>
+    private const int FirstDesignLabelNumber = 905_000;
+
+    /// <summary>
+    /// Gives the demo inventory its LED data, so Pixel Map, the simulation, the 3D stage, the loading plan and
+    /// stock status open on something. Runs on both paths - a fresh database and one that was seeded before a
+    /// version that had this - and is idempotent: equipment that already carries a spec is left alone, so the
+    /// second start writes nothing. <see cref="DesignDemoData"/> holds the figures.
+    /// </summary>
+    private async Task SeedDesignDataAsync()
+    {
+        var tenant = (await tenantRepository.GetListAsync()).FirstOrDefault(t => t.Code == "STARAS");
+        if (tenant is null)
+        {
+            return;
+        }
+
+        foreach (var company in await companyRepository.GetListByTenantAsync(tenant.Id))
+        {
+            if (DesignDemoData.ForCompany(company.Code) is not { } set)
+            {
+                continue;
+            }
+
+            // The company has to be the current one: the spec rows carry its id and the inventory is filtered by it.
+            using (currentCompany.Change(company.Id))
+            {
+                _labelWorkspace = company.RentmanWorkspaceId ?? TurkeyRentmanWorkspace;
+                _nextLabel = FirstDesignLabelNumber;
+                await SeedDesignDataForCompanyAsync(set);
+            }
+        }
+    }
+
+    private async Task SeedDesignDataForCompanyAsync(DesignDemoData.DesignSeedSet set)
+    {
+        foreach (var item in set.NewEquipment)
+        {
+            if (await equipmentRepository.FindByCodeAsync(item.Code) is null)
+            {
+                await CreateDesignEquipmentAsync(item);
+            }
+        }
+
+        await unitOfWork.SaveChangesAsync();
+
+        // One pass to find the equipment the set speaks about, one query for the specs that are already there.
+        var byCode = new Dictionary<string, Equipment>(StringComparer.OrdinalIgnoreCase);
+        foreach (var code in set.Codes)
+        {
+            if (await equipmentRepository.FindByCodeAsync(code) is { } equipment)
+            {
+                byCode[code] = equipment;
+            }
+        }
+
+        if (byCode.Count == 0)
+        {
+            return;
+        }
+
+        await CorrectPanelWeightsAsync(set, byCode);
+
+        var codeById = byCode.ToDictionary(pair => pair.Value.Id, pair => pair.Key);
+        var existing = await specRepository.GetListByEquipmentAsync([.. codeById.Keys]);
+        var missing = DesignDemoData.MissingSpecs(set, existing.Select(spec => codeById[spec.EquipmentId]));
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var seed in set.Panels.Where(p => missing.Contains(p.Code) && byCode.ContainsKey(p.Code)))
+        {
+            var spec = new LedPanelSpec(Guid.CreateVersion7(), byCode[seed.Code].Id);
+            spec.SetGeometry(seed.PitchMm, seed.WidthMm, seed.HeightMm, seed.PixelWidth, seed.PixelHeight);
+            // The datasheet's own panels-per-circuit figures; without them the engine falls back to the current.
+            spec.SetPower(seed.PowerMaxW, seed.PowerAvgW, seed.MaxLinkPanels, seed.AvgLinkPanels);
+            spec.SetShape(seed.PanelType, seed.Group);
+            spec.SetAngles(seed.AngleMinDeg, seed.AngleMaxDeg, seed.AngleStepDeg);
+            spec.SetTransport(seed.TransportKind, seed.CasePanelCount, seed.CaseDimensionsCm, seed.CaseWeightKg, seed.MaxStack);
+            spec.SetInfo(seed.ReceivingCard, seed.PwmHz);
+            await specRepository.InsertAsync(spec);
+        }
+
+        foreach (var seed in set.Processors.Where(p => missing.Contains(p.Code) && byCode.ContainsKey(p.Code)))
+        {
+            var spec = new LedProcessorSpec(Guid.CreateVersion7(), byCode[seed.Code].Id);
+            spec.Set(seed.TotalPixels, seed.EthernetPorts, seed.PixelsPerPort, seed.OptPorts);
+            await specRepository.InsertAsync(spec);
+        }
+
+        foreach (var seed in set.Extenders.Where(e => missing.Contains(e.Code) && byCode.ContainsKey(e.Code)))
+        {
+            var spec = new LedExtenderSpec(Guid.CreateVersion7(), byCode[seed.Code].Id);
+            spec.Set(seed.EthernetPorts, seed.FiberPorts, seed.MaxPixels);
+            await specRepository.InsertAsync(spec);
+        }
+
+        await unitOfWork.SaveChangesAsync();
+        logger.LogInformation("Demo LED data added for {Company}: {Codes}.", set.CompanyCode, string.Join(", ", missing));
+    }
+
+    /// <summary>
+    /// What one panel weighs, on the equipment record where the design screens look for it. Two cases are put
+    /// right: a panel that never had a weight (a zero in every rigging and vehicle total) and the ROE floor,
+    /// whose row held the weight of a ten-tile dolly instead of a tile. Anything else a firm entered is left
+    /// alone, so a second start changes nothing.
+    /// </summary>
+    private async Task CorrectPanelWeightsAsync(DesignDemoData.DesignSeedSet set, Dictionary<string, Equipment> byCode)
+    {
+        var corrected = new List<string>();
+        foreach (var seed in set.Panels)
+        {
+            if (!byCode.TryGetValue(seed.Code, out var equipment))
+            {
+                continue;
+            }
+
+            var current = equipment.WeightKg;
+            if (current is not null && current != seed.WeightKgToCorrect)
+            {
+                continue;
+            }
+
+            equipment.UpdatePhysical(equipment.LengthCm, equipment.WidthCm, equipment.HeightCm, seed.WeightKgPerPanel,
+                equipment.VolumeM3, equipment.PowerW, equipment.CurrentA, equipment.PackedPer);
+            corrected.Add($"{seed.Code} {current?.ToString() ?? "-"} -> {seed.WeightKgPerPanel} kg");
+        }
+
+        if (corrected.Count == 0)
+        {
+            return;
+        }
+
+        await unitOfWork.SaveChangesAsync();
+        logger.LogInformation("Demo LED weights put right for {Company}: {Corrected}.", set.CompanyCode, string.Join(", ", corrected));
+    }
+
+    /// <summary>
+    /// The LED gear the warehouse set never had, created the way the rest of the demo inventory is: in the trade's
+    /// own folder, with devices in the first warehouse and a Rentman-shaped label on each.
+    /// </summary>
+    private async Task CreateDesignEquipmentAsync(DesignDemoData.NewEquipmentSeed item)
+    {
+        var folders = await folderRepository.GetListAsync();
+        var folderId = EquipmentDisciplines.FoldersOf(folders, EquipmentDiscipline.Led).FirstOrDefault();
+        if (folderId == Guid.Empty || await stockLocationRepository.FindFirstWarehouseAsync() is not { } warehouse)
+        {
+            logger.LogWarning("Demo LED data: no LED folder or warehouse for {Code}; skipped.", item.Code);
+            return;
+        }
+
+        var equipment = await equipmentManager.CreateAsync(item.Code, item.Name, EquipmentType.Physical, isSerialized: true);
+        equipment.Update(item.Name, item.Brand, item.Model, folderId, EquipmentType.Physical, null, null);
+        equipment.UpdatePhysical(item.LengthCm, item.WidthCm, item.HeightCm, item.WeightKg, null, item.PowerW, null, item.PackedPer);
+        equipment.SetRentalPrice(item.PriceTry);
+        await equipmentRepository.InsertAsync(equipment);
+        await unitOfWork.SaveChangesAsync();
+
+        var random = new Random(item.Code.GetHashCode(StringComparison.Ordinal));
+        for (var i = 1; i <= item.Units; i++)
+        {
+            var serial = $"{random.Next(1_000_000, 9_999_999)}{random.Next(100, 999)}";
+            var unit = await unitManager.CreateAsync(equipment, $"{item.UnitPrefix} {i:000}", serial, warehouse.Id);
+            var purchased = DateTime.Today.AddDays(-random.Next(120, 900)).Date;
+            unit.UpdateDetails(purchased, purchased.AddYears(2), purchased.AddYears(8), null);
+            await unitRepository.InsertAsync(unit);
+            await unitOfWork.SaveChangesAsync();
+
+            var label = await labelManager.AssignAsync(NextLabel(), LabelType.ImportedQr, null, unit.Id);
+            await labelRepository.InsertAsync(label);
+            _unitLabels[unit.Id] = label.Code;
+        }
+
+        await unitOfWork.SaveChangesAsync();
     }
 
     // ---- Identity -------------------------------------------------------------------------------------------
@@ -195,7 +466,7 @@ public class DemoDataSeeder(
         var gunesli = await stockLocationRepository.InsertAsync(new StockLocation(Guid.CreateVersion7(), "GÜNEŞLİ",
             StockLocationType.Warehouse, "Bağlar Mah. 63. Sok 7Z1 Bağcılar", "İstanbul"));
         await stockLocationRepository.InsertAsync(new StockLocation(Guid.CreateVersion7(), "KARS DEPO",
-            StockLocationType.StorageLocation, "Merkez", "Kars"));
+            StockLocationType.Storage, "Merkez", "Kars"));
 
         var suppliers = await SeedSuppliersAsync(
             ("audio", "Pro Audio Dağıtım A.Ş.", "Satış Ekibi", "satis@proaudio.example", "+90 212 000 10 10", "İstanbul"),
@@ -210,14 +481,17 @@ public class DemoDataSeeder(
             ("light", "LIGHT", null), ("moving", "Moving Head", "light"), ("wash", "Wash", "light"), ("profile", "Profil / Strobe", "light"),
             ("console-l", "Işık Konsolu", "light"), ("cable-l", "Kablo", "light"),
             ("video", "VIDEO", null), ("display", "Display", "video"), ("led", "Led Screen", "video"), ("projection", "Projeksiyon", "video"),
-            ("media", "Media Server", "video"), ("network", "Network", "video"),
+            ("media", "Media Server", "video"), ("network", "Network", "video"), ("processor", "Processor", "video"),
             ("truss", "TRUSS", null), ("rigging", "Motor / Vinç", "truss"),
             ("scaff", "SCAFF", null), ("scaff-deck", "Platform / Dikme", "scaff"));
 
         // The trades, tagged once at the top: everything below follows, so the design tabs know a speaker from a fixture.
+        // VIDEO carries the video trade and Led Screen says LED inside it: the nearest tag above a product wins,
+        // so a panel under Led Screen stays LED while everything else under VIDEO is video.
         await TagDisciplinesAsync(folders,
             ("audio", EquipmentDiscipline.Sound), ("light", EquipmentDiscipline.Light),
-            ("led", EquipmentDiscipline.Led), ("truss", EquipmentDiscipline.Truss), ("scaff", EquipmentDiscipline.Scaff));
+            ("video", EquipmentDiscipline.Video), ("led", EquipmentDiscipline.Led),
+            ("truss", EquipmentDiscipline.Truss), ("scaff", EquipmentDiscipline.Scaffold));
 
         // key, code, name, brand, model, folder, units (0 = quantity tracked), stock, daily price (TRY), unit ref prefix
         await SeedEquipmentAsync(folders, gunesli.Id, suppliers,
@@ -367,7 +641,7 @@ public class DemoDataSeeder(
             if (item.Units == 0)
             {
                 await unitOfWork.SaveChangesAsync();
-                var bulkLabel = await labelManager.AssignAsync(NextLabel(), LabelType.RentmanQr, equipment.Id, null);
+                var bulkLabel = await labelManager.AssignAsync(NextLabel(), LabelType.ImportedQr, equipment.Id, null);
                 await labelRepository.InsertAsync(bulkLabel);
                 _bulkLabels[item.Key] = bulkLabel.Code;
                 continue;
@@ -401,7 +675,7 @@ public class DemoDataSeeder(
             };
             foreach (var unit in labeled)
             {
-                var label = await labelManager.AssignAsync(NextLabel(), LabelType.RentmanQr, null, unit.Id);
+                var label = await labelManager.AssignAsync(NextLabel(), LabelType.ImportedQr, null, unit.Id);
                 await labelRepository.InsertAsync(label);
                 _unitLabels[unit.Id] = label.Code;
             }
@@ -620,8 +894,8 @@ public class DemoDataSeeder(
 
             foreach (var code in codes)
             {
-                var (_, movement) = await warehouseManager.ScanAsync(project, code, ScanDirection.Out, null);
-                if (movement is not null)
+                var effects = await warehouseManager.ScanAsync(project, code, ScanDirection.Out, null);
+                foreach (var movement in effects.Movements)
                 {
                     await movementRepository.InsertAsync(movement);
                     await unitOfWork.SaveChangesAsync();
@@ -641,9 +915,12 @@ public class DemoDataSeeder(
 
             foreach (var code in codes)
             {
-                var (_, movement) = await warehouseManager.ScanAsync(project, code, ScanDirection.In, null);
-                await movementRepository.InsertAsync(movement!);
-                await unitOfWork.SaveChangesAsync();
+                var effects = await warehouseManager.ScanAsync(project, code, ScanDirection.In, null);
+                foreach (var movement in effects.Movements)
+                {
+                    await movementRepository.InsertAsync(movement);
+                    await unitOfWork.SaveChangesAsync();
+                }
             }
         }
     }
@@ -654,7 +931,7 @@ public class DemoDataSeeder(
         var amrQuote = await quoteManager.CreateFromProjectAsync(amr, company, null, DateTime.Today.AddDays(-12));
         amrQuote.AddLine(QuoteLineType.Crew, null, "Ses ve ışık teknik ekip (4 kişi)", 4, 7500, applyFactor: true, discountPercent: 0, section: "PERSONEL VE NAKLİYE");
         amrQuote.AddLine(QuoteLineType.Transport, null, "Nakliye - İstanbul içi (kamyon)", 2, 9000, applyFactor: false, discountPercent: 0, section: "PERSONEL VE NAKLİYE");
-        amrQuote.UpdateHeader(amrQuote.IssueDate, DateTime.Today.AddDays(-2), 10, company.DefaultVatRate, null);
+        amrQuote.UpdateHeader(amrQuote.IssueDate, DateTime.Today.AddDays(-2), 10, company.DefaultVatPercent, null);
         await quoteRepository.InsertAsync(amrQuote);
         await unitOfWork.SaveChangesAsync();
         await quoteManager.ChangeStatusAsync(amrQuote, QuoteStatus.Sent, amr);
@@ -662,7 +939,7 @@ public class DemoDataSeeder(
 
         var ellaQuote = await quoteManager.CreateFromProjectAsync(ella, company, null, DateTime.Today.AddDays(-4));
         ellaQuote.AddLine(QuoteLineType.Crew, null, "Görüntü teknisyeni", 1, 6000, applyFactor: true, discountPercent: 0, section: "PERSONEL");
-        ellaQuote.UpdateHeader(ellaQuote.IssueDate, DateTime.Today.AddDays(10), 5, company.DefaultVatRate, null);
+        ellaQuote.UpdateHeader(ellaQuote.IssueDate, DateTime.Today.AddDays(10), 5, company.DefaultVatPercent, null);
         await quoteRepository.InsertAsync(ellaQuote);
         await unitOfWork.SaveChangesAsync();
         await quoteManager.ChangeStatusAsync(ellaQuote, QuoteStatus.Sent, ella);
@@ -671,13 +948,13 @@ public class DemoDataSeeder(
         var nilQuote = await quoteManager.CreateFromProjectAsync(nil, company, null, DateTime.Today);
         nilQuote.AddLine(QuoteLineType.Crew, null, "Ses ve ışık teknik ekip (6 kişi)", 6, 7500, applyFactor: true, discountPercent: 0, section: "PERSONEL VE NAKLİYE");
         nilQuote.AddLine(QuoteLineType.Transport, null, "Nakliye - İstanbul / İzmir (tır)", 1, 45000, applyFactor: false, discountPercent: 0, section: "PERSONEL VE NAKLİYE");
-        nilQuote.UpdateHeader(DateTime.Today.AddDays(-3), DateTime.Today.AddDays(7), 0, company.DefaultVatRate, null);
+        nilQuote.UpdateHeader(DateTime.Today.AddDays(-3), DateTime.Today.AddDays(7), 0, company.DefaultVatPercent, null);
         await quoteRepository.InsertAsync(nilQuote);
         await unitOfWork.SaveChangesAsync();
         // The customer asked for a discount: revision 2 is being prepared.
         await quoteManager.ChangeStatusAsync(nilQuote, QuoteStatus.Sent, nil);
         var nilRevision = quoteManager.Revise(nilQuote, DateTime.Today);
-        nilRevision.UpdateHeader(DateTime.Today, DateTime.Today.AddDays(7), 8, company.DefaultVatRate, "Müşteri talebi: %8 iskonto.");
+        nilRevision.UpdateHeader(DateTime.Today, DateTime.Today.AddDays(7), 8, company.DefaultVatPercent, "Müşteri talebi: %8 iskonto.");
         await quoteRepository.InsertAsync(nilRevision);
         await unitOfWork.SaveChangesAsync();
 

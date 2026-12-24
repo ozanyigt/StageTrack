@@ -1,7 +1,7 @@
 import { http, toQuery } from './http';
 import type * as T from './types';
-import type * as L from './ledTypes';
-import type * as S from './siteTypes';
+import type * as L from './designTypes';
+import type * as S from './venueTypes';
 
 const get = <R>(url: string, params?: object) =>
   http.get<R>(url, { params: params ? toQuery(params as Record<string, unknown>) : undefined }).then((r) => r.data);
@@ -23,8 +23,8 @@ export const accountApi = {
   login: (userName: string, password: string) => post<T.LoginResult>('/account/login', { userName, password }),
   me: () => get<T.CurrentUser>('/account/me'),
   setLanguage: (language: string) => put('/account/language', { language }),
-  impersonate: (userId: T.Guid) => post<T.LoginResult>(`/account/impersonate/${userId}`),
-  endImpersonation: () => post<T.LoginResult>('/account/end-impersonation'),
+  impersonate: (userId: T.Guid) => post<T.LoginResult>(`/account/users/${userId}/impersonate`),
+  endImpersonation: () => post<T.LoginResult>('/account/impersonation/end'),
 };
 
 export const roleApi = {
@@ -41,7 +41,7 @@ export const userApi = {
   assignableRoles: () => get<T.Lookup[]>('/identity/users/assignable-roles'),
   create: (input: T.CreateUserInput) => post<T.User>('/identity/users', input),
   update: (id: T.Guid, input: T.UpdateUserInput) => put<T.User>(`/identity/users/${id}`, input),
-  setActive: (id: T.Guid, isActive: boolean) => post(`/identity/users/${id}/active`, { isActive }),
+  setActive: (id: T.Guid, isActive: boolean) => put(`/identity/users/${id}/active`, { isActive }),
   resetPassword: (id: T.Guid, newPassword: string) => post(`/identity/users/${id}/reset-password`, { newPassword }),
 };
 
@@ -74,6 +74,8 @@ export const equipmentApi = {
     }),
   create: (input: T.EquipmentInput) => post<T.Equipment>('/equipment', input),
   update: (id: T.Guid, input: T.EquipmentInput) => put<T.EquipmentDetail>(`/equipment/${id}`, input),
+  /** Several products into one folder at once; the folder is also what gives them their trade. */
+  move: (ids: T.Guid[], folderId: T.Guid | null) => post<number>('/equipment/move', { ids, folderId }),
   archive: (id: T.Guid) => post(`/equipment/${id}/archive`),
   restore: (id: T.Guid) => post(`/equipment/${id}/restore`),
   /** Deletes equipment entered by mistake (never on a project/quote) with its devices and labels; logged. */
@@ -95,7 +97,19 @@ export const equipmentApi = {
   removeSupplier: (id: T.Guid, linkId: T.Guid) => del<T.EquipmentDetail>(`/equipment/${id}/suppliers/${linkId}`),
   setImage: (id: T.Guid, file: File) => upload<T.EquipmentDetail>(`/equipment/${id}/image`, file),
   removeImage: (id: T.Guid) => del<T.EquipmentDetail>(`/equipment/${id}/image`),
-  import: (rows: T.EquipmentImportRow[]) => post<T.ImportResult>('/equipment/import', rows),
+  import: (rows: T.EquipmentImportInput[]) => post<T.ImportResult>('/equipment/import', rows),
+
+  /** What is physically inside a case, with its weight. */
+  caseContents: (id: T.Guid) => get<T.CaseContents>(`/equipment/${id}/case-contents`),
+  caseUnitOptions: (id: T.Guid, equipmentId: T.Guid) =>
+    get<T.CaseUnitOption[]>(`/equipment/${id}/case-contents/options/${equipmentId}`),
+  addCaseContent: (id: T.Guid, input: { equipmentId: T.Guid; unitId?: T.Guid | null; quantity: number }) =>
+    post<T.CaseContents>(`/equipment/${id}/case-contents`, input),
+  setCaseContentQuantity: (id: T.Guid, lineId: T.Guid, quantity: number) =>
+    put<T.CaseContents>(`/equipment/${id}/case-contents/${lineId}`, { quantity }),
+  removeCaseContent: (id: T.Guid, lineId: T.Guid) => del<T.CaseContents>(`/equipment/${id}/case-contents/${lineId}`),
+  scanCaseContent: (id: T.Guid, code: string, moveFromOtherCase = false) =>
+    post<T.CaseScanResult>(`/equipment/${id}/case-contents/scan`, { code, moveFromOtherCase }),
 };
 
 export const unitApi = {
@@ -106,6 +120,8 @@ export const unitApi = {
   /** Proposed internal reference of the next device (1, 2, 3… or TR-004 after TR-003). */
   nextInternalRef: (equipmentId: T.Guid) => get<string>('/equipment-units/next-internal-ref', { equipmentId }),
   labels: (id: T.Guid) => get<T.Label[]>(`/equipment-units/${id}/labels`),
+  /** One line per job the device has been out on, newest first. */
+  jobs: (id: T.Guid) => get<T.UnitJob[]>(`/equipment-units/${id}/jobs`),
   create: (input: {
     equipmentId: T.Guid;
     internalRef: string;
@@ -117,14 +133,14 @@ export const unitApi = {
     labelCode?: string | null;
   }) => post<T.EquipmentUnit>('/equipment-units', input),
   update: (id: T.Guid, input: T.UnitInput) => put<T.EquipmentUnitDetail>(`/equipment-units/${id}`, input),
-  changeStatus: (id: T.Guid, status: T.UnitStatus) => post(`/equipment-units/${id}/status`, { status }),
+  changeStatus: (id: T.Guid, status: T.UnitStatus) => put(`/equipment-units/${id}/status`, { status }),
   archive: (id: T.Guid) => post(`/equipment-units/${id}/archive`),
   restore: (id: T.Guid) => post(`/equipment-units/${id}/restore`),
   setImage: (id: T.Guid, file: File) => upload<T.EquipmentUnitDetail>(`/equipment-units/${id}/image`, file),
   removeImage: (id: T.Guid) => del<T.EquipmentUnitDetail>(`/equipment-units/${id}/image`),
   transfer: (unitIds: T.Guid[], targetCompanyId: T.Guid) =>
     post<T.TransferResult>('/equipment-units/transfer', { unitIds, targetCompanyId }),
-  import: (rows: T.UnitImportRow[]) => post<T.ImportResult>('/equipment-units/import', rows),
+  import: (rows: T.UnitImportInput[]) => post<T.ImportResult>('/equipment-units/import', rows),
 };
 
 export const labelApi = {
@@ -157,7 +173,7 @@ export const customerApi = {
   create: (input: Omit<T.Customer, 'id'>) => post<T.Customer>('/customers', input),
   update: (id: T.Guid, input: Omit<T.Customer, 'id'>) => put<T.Customer>(`/customers/${id}`, input),
   remove: (id: T.Guid) => del(`/customers/${id}`),
-  import: (rows: T.CustomerImportRow[]) => post<T.ImportResult>('/customers/import', rows),
+  import: (rows: T.CustomerImportInput[]) => post<T.ImportResult>('/customers/import', rows),
 };
 
 export const projectApi = {
@@ -168,7 +184,7 @@ export const projectApi = {
   create: (input: T.ProjectInput) => post<T.Project>('/projects', input),
   update: (id: T.Guid, input: T.ProjectInput) => put<T.Project>(`/projects/${id}`, input),
   remove: (id: T.Guid) => del(`/projects/${id}`),
-  changeStatus: (id: T.Guid, status: T.ProjectStatus) => post<T.Project>(`/projects/${id}/status`, { status }),
+  changeStatus: (id: T.Guid, status: T.ProjectStatus) => put<T.Project>(`/projects/${id}/status`, { status }),
   addEquipment: (id: T.Guid, equipmentId: T.Guid, quantity: number, sectionId?: T.Guid | null, includeAccessories = false) =>
     post<T.Project>(`/projects/${id}/equipment`, { equipmentId, quantity, sectionId, includeAccessories }),
   updateEquipment: (id: T.Guid, lineId: T.Guid, quantity: number, notes?: string | null) =>
@@ -206,7 +222,7 @@ export const repairApi = {
   create: (input: T.RepairInput) => post<T.Repair>('/repairs', input),
   update: (id: T.Guid, input: { title: string; description?: string | null; supplierId?: T.Guid | null; cost?: number | null }) =>
     put<T.Repair>(`/repairs/${id}`, input),
-  changeStatus: (id: T.Guid, status: T.RepairStatus) => post<T.Repair>(`/repairs/${id}/status`, { status }),
+  changeStatus: (id: T.Guid, status: T.RepairStatus) => put<T.Repair>(`/repairs/${id}/status`, { status }),
 };
 
 export const inspectionApi = {
@@ -223,7 +239,7 @@ export const collaborationApi = {
   tasks: (type: T.OwnerType, ownerId: T.Guid) => get<T.TaskItem[]>(`/collaboration/${type}/${ownerId}/tasks`),
   addTask: (type: T.OwnerType, ownerId: T.Guid, input: T.TaskInput) => post<T.TaskItem>(`/collaboration/${type}/${ownerId}/tasks`, input),
   updateTask: (id: T.Guid, input: T.TaskInput) => put<T.TaskItem>(`/collaboration/tasks/${id}`, input),
-  setTaskCompleted: (id: T.Guid, isCompleted: boolean) => post<T.TaskItem>(`/collaboration/tasks/${id}/completed`, { isCompleted }),
+  setTaskCompleted: (id: T.Guid, isCompleted: boolean) => put<T.TaskItem>(`/collaboration/tasks/${id}/completed`, { isCompleted }),
   removeTask: (id: T.Guid) => del(`/collaboration/tasks/${id}`),
   files: (type: T.OwnerType, ownerId: T.Guid) => get<T.Attachment[]>(`/collaboration/${type}/${ownerId}/files`),
   uploadFile: (type: T.OwnerType, ownerId: T.Guid, file: File) => upload<T.Attachment>(`/collaboration/${type}/${ownerId}/files`, file),
@@ -233,13 +249,14 @@ export const collaborationApi = {
 };
 
 export const warehouseApi = {
-  scan: (projectId: T.Guid, code: string, direction: T.ScanDirection, allowUnplanned = false) =>
-    post<T.ScanResult>('/warehouse/scan', { projectId, code, direction, allowUnplanned }),
-  scanSheet: (projectId: T.Guid) => get<T.ScanSheet>(`/warehouse/scan-sheet/${projectId}`),
+  scan: (projectId: T.Guid, code: string, direction: T.ScanDirection,
+         answers: { allowUnplanned?: boolean; takeOutOfCase?: boolean; allowPartial?: boolean } = {}) =>
+    post<T.ScanResult>('/warehouse/scan', { projectId, code, direction, ...answers }),
+  scanSheet: (projectId: T.Guid) => get<T.ScanSheet>(`/warehouse/projects/${projectId}/scan-sheet`),
   /** Warehouse: Prepped / OnLocation / Returned without project access. */
   setProjectStatus: (projectId: T.Guid, status: T.ProjectStatus) =>
-    post<T.ScanSheet>(`/warehouse/projects/${projectId}/status`, { status }),
-  packingList: (projectId: T.Guid) => get<T.PackingList>(`/warehouse/packing-list/${projectId}`),
+    put<T.ScanSheet>(`/warehouse/projects/${projectId}/status`, { status }),
+  packingList: (projectId: T.Guid) => get<T.PackingList>(`/warehouse/projects/${projectId}/packing-list`),
   board: (params: { date?: string; stockLocationId?: T.Guid }) => get<T.WarehouseBoard>('/warehouse/board', params),
   movements: (params: T.PagedRequest & { text?: string; projectId?: T.Guid; equipmentId?: T.Guid; unitId?: T.Guid; action?: T.MovementAction }) =>
     get<T.PagedResult<T.Movement>>('/warehouse/movements', params),
@@ -263,7 +280,7 @@ export const quoteApi = {
   updateLine: (id: T.Guid, lineId: T.Guid, input: T.QuoteLineInput) => put<T.Quote>(`/quotes/${id}/lines/${lineId}`, input),
   removeLine: (id: T.Guid, lineId: T.Guid) => del<T.Quote>(`/quotes/${id}/lines/${lineId}`),
   changeStatus: (id: T.Guid, status: T.QuoteStatus, reason?: string | null) =>
-    post<T.Quote>(`/quotes/${id}/status`, { status, reason }),
+    put<T.Quote>(`/quotes/${id}/status`, { status, reason }),
   revise: (id: T.Guid) => post<T.Quote>(`/quotes/${id}/revise`),
   /** Sales list: one row per job (project) with its newest quote. */
   jobs: (params: T.PagedRequest & { text?: string; view: T.QuoteJobView }) => get<T.PagedResult<T.QuoteJob>>('/quotes/jobs', params),
@@ -282,7 +299,7 @@ export const hostApi = {
   create: (input: T.TenantInput & { location: T.TenantLocationInput; admin: T.TenantAdminInput }) =>
     post<T.TenantDetail>('/host/tenants', input),
   update: (id: T.Guid, input: T.TenantInput) => put<T.TenantDetail>(`/host/tenants/${id}`, input),
-  setActive: (id: T.Guid, isActive: boolean) => post<T.TenantDetail>(`/host/tenants/${id}/active`, { isActive }),
+  setActive: (id: T.Guid, isActive: boolean) => put<T.TenantDetail>(`/host/tenants/${id}/active`, { isActive }),
   addLocation: (id: T.Guid, input: T.TenantLocationInput) => post<T.TenantDetail>(`/host/tenants/${id}/locations`, input),
   updateLocation: (id: T.Guid, locationId: T.Guid, input: T.TenantLocationInput) =>
     put<T.TenantDetail>(`/host/tenants/${id}/locations/${locationId}`, input),
@@ -307,51 +324,51 @@ export const firmApi = {
   removeLogo: () => del('/firm/logo'),
 };
 
-/** LED module (sold separately; the server strips its permissions for firms without it). */
-export const ledApi = {
-  settings: () => get<L.CalcSettings>('/led/calc/settings'),
-  evaluate: (input: L.EvaluateRequest) => post<L.EvaluateResponse>('/led/calc/evaluate', input),
-  equipmentPower: (input: L.EquipmentPowerRequest) => post<L.EquipmentPowerResponse>('/led/calc/equipment-power', input),
+/**
+ * The design module (sold separately; the server strips its permissions for firms without it): the quote draft
+ * of a job across the five trades. The paths that say `led` are the LED-only parts - the screen maths and the
+ * panel catalogue; the rest serves whatever the draft holds.
+ */
+export const draftApi = {
+  settings: () => get<L.CalcSettings>('/draft/led/calc/settings'),
+  evaluate: (input: L.EvaluateInput) => post<L.EvaluateResultDto>('/draft/led/calc/evaluate', input),
+  equipmentPower: (input: L.EquipmentPowerInput) => post<L.EquipmentPowerResultDto>('/draft/led/calc/equipment-power', input),
 
-  panels: (filter?: L.LedCatalogFilter) => get<L.LedPanel[]>('/led/inventory/panels', filter),
-  processors: (filter?: L.LedCatalogFilter) => get<L.LedProcessor[]>('/led/inventory/processors', filter),
-  extenders: (filter?: L.LedCatalogFilter) => get<L.LedExtender[]>('/led/inventory/extenders', filter),
-  savePanel: (equipmentId: T.Guid, input: L.LedPanelInput) => put<L.LedPanel>(`/led/inventory/panels/${equipmentId}`, input),
-  saveProcessor: (equipmentId: T.Guid, input: L.LedProcessorInput) => put<L.LedProcessor>(`/led/inventory/processors/${equipmentId}`, input),
-  saveExtender: (equipmentId: T.Guid, input: L.LedExtenderInput) => put<L.LedExtender>(`/led/inventory/extenders/${equipmentId}`, input),
+  panels: (filter?: L.LedCatalogFilter) => get<L.LedPanel[]>('/draft/led/inventory/panels', filter),
+  processors: (filter?: L.LedCatalogFilter) => get<L.LedProcessor[]>('/draft/led/inventory/processors', filter),
+  extenders: (filter?: L.LedCatalogFilter) => get<L.LedExtender[]>('/draft/led/inventory/extenders', filter),
+  savePanel: (equipmentId: T.Guid, input: L.LedPanelInput) => put<L.LedPanel>(`/draft/led/inventory/panels/${equipmentId}`, input),
+  saveProcessor: (equipmentId: T.Guid, input: L.LedProcessorInput) => put<L.LedProcessor>(`/draft/led/inventory/processors/${equipmentId}`, input),
+  saveExtender: (equipmentId: T.Guid, input: L.LedExtenderInput) => put<L.LedExtender>(`/draft/led/inventory/extenders/${equipmentId}`, input),
   /** Takes the equipment out of the LED module; the equipment record itself stays. */
-  removeFromLed: (equipmentId: T.Guid) => del(`/led/inventory/${equipmentId}`),
-  setFavorite: (equipmentId: T.Guid, favorite: boolean) => put<void>(`/led/inventory/panels/${equipmentId}/favorite`, { favorite }),
+  removeFromLed: (equipmentId: T.Guid) => del(`/draft/led/inventory/${equipmentId}`),
+  setFavorite: (equipmentId: T.Guid, favorite: boolean) => put<void>(`/draft/led/inventory/panels/${equipmentId}/favorite`, { favorite }),
 
-  vehicles: () => get<L.TransportSettings>('/led/transport/vehicles'),
+  vehicles: () => get<L.TransportSettings>('/draft/transport/vehicles'),
   saveVehicles: (vehicles: L.SaveTransportVehicle[], gapMm?: number) =>
-    put<L.TransportSettings>('/led/transport/vehicles', { vehicles, gapMm }),
-  plan: (input: L.TransportPlanRequest) => post<L.TransportPlanResponse>('/led/transport/plan', input),
+    put<L.TransportSettings>('/draft/transport/vehicles', { vehicles, gapMm }),
+  plan: (input: L.TransportPlanInput) => post<L.TransportPlanResultDto>('/draft/transport/plan', input),
 
-  stage: () => get<L.LedStageSettings>('/led/stage'),
-  saveStage: (input: L.LedStageSettings) => put<L.LedStageSettings>('/led/stage', input),
+  stage: () => get<L.StageSettings>('/draft/stage'),
+  saveStage: (input: L.StageSettings) => put<L.StageSettings>('/draft/stage', input),
 
-  stockStatus: (screens: L.LedStockScreenRequest[]) => post<L.LedStockStatusResponse>('/led/stock-status', { screens }),
+  stockStatus: (screens: L.LedStockScreenInput[]) => post<L.LedStockStatusResultDto>('/draft/led/stock-status', { screens }),
 
-  previewJob: (projectId: T.Guid, input: L.LedToJobInput) => post<L.LedToJobResult>(`/led/jobs/${projectId}/preview`, input),
-  transferToJob: (projectId: T.Guid, input: L.LedToJobInput) => post<L.LedToJobResult>(`/led/jobs/${projectId}/transfer`, input),
+  previewJob: (projectId: T.Guid, input: L.DraftToJobInput) => post<L.DraftToJobResult>(`/draft/jobs/${projectId}/preview`, input),
+  transferToJob: (projectId: T.Guid, input: L.DraftToJobInput) => post<L.DraftToJobResult>(`/draft/jobs/${projectId}/transfer`, input),
 };
 
-/** A job's site plan: what stands where on the real ground, as inventory rather than a drawing. */
 /**
- * The job's venue. It is stored on the job's site-plan record, which is why the paths still say so; the map
- * screen that record was born for is gone, and what is left is the room - its measurements, its drawing and
- * where it stands. The first call makes the record if the job has none.
+ * The job's venue: the room the design stands in, its drawing and where that drawing lies. One per job and
+ * addressed through the job, so nothing has to create it first - the first measurement brings it into being.
  */
-export const sitePlanApi = {
+export const projectVenueApi = {
   // A job with no record answers 204, which axios hands back as an empty string rather than null.
   byProject: (projectId: T.Guid) =>
-    get<S.SitePlan | ''>(`/site-plans/by-project/${projectId}`).then((plan) => plan || null),
-  create: (input: S.CreateSitePlanInput) => post<S.SitePlan>('/site-plans', input),
+    get<S.ProjectVenue | ''>(`/projects/${projectId}/venue`).then((venue) => venue || null),
 
-  /** The room the job is built in; the first call creates it. */
-  setVenue: (id: T.Guid, input: S.SetSiteVenueInput) => put<S.SitePlan>(`/site-plans/${id}/venue`, input),
-  setVenuePlan: (id: T.Guid, input: S.SetSiteVenuePlanInput) => put<S.SitePlan>(`/site-plans/${id}/venue/plan`, input),
-  setVenueOnMap: (id: T.Guid, input: S.SetSiteVenueMapInput) => put<S.SitePlan>(`/site-plans/${id}/venue/map`, input),
-  removeVenue: (id: T.Guid) => del<S.SitePlan>(`/site-plans/${id}/venue`),
+  /** The room the job is built in; the first call creates the record. */
+  setRoom: (projectId: T.Guid, input: S.SetVenueRoomInput) => put<S.ProjectVenue>(`/projects/${projectId}/venue/room`, input),
+  setPlan: (projectId: T.Guid, input: S.SetVenuePlanInput) => put<S.ProjectVenue>(`/projects/${projectId}/venue/plan`, input),
+  removeRoom: (projectId: T.Guid) => del<S.ProjectVenue>(`/projects/${projectId}/venue/room`),
 };

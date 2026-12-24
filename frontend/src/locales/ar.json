@@ -16,6 +16,11 @@
     "yes": "نعم",
     "selectDate": "اختر التاريخ"
   },
+  "table": {
+    "columns": "الأعمدة",
+    "columnsHint": "حدّد ما تريد عرضه؛ اسحب من المقبض لتغيير الترتيب.",
+    "resetColumns": "العودة إلى الافتراضي"
+  },
   "validation": {
     "required": "هذا الحقل مطلوب",
     "invalid": "قيمة غير صالحة",
@@ -48,7 +53,6 @@
     "calendar": "التقويم",
     "warehouse": "المستودع",
     "warehouseBoard": "لوحة المستودع",
-    "scan": "المسح",
     "movements": "سجل الحركات",
     "projects": "المشاريع",
     "quotes": "عروض الأسعار",
@@ -75,11 +79,11 @@
     "ledSimulation": "المحاكاة",
     "ledStage": "المسرح ثلاثي الأبعاد",
     "quoteDraft": "إعداد مسودة عرض سعر",
-    "designLed": "تصميم LED",
-    "designSound": "تصميم الصوت",
-    "designLight": "تصميم الإضاءة",
-    "designTruss": "تصميم الترس",
-    "designScaff": "تصميم السقالة",
+    "designLed": "LED",
+    "designSound": "الصوت",
+    "designLight": "الإضاءة",
+    "designTruss": "الترس",
+    "designScaff": "السقالة",
     "totalPower": "إجمالي الطاقة"
   },
   "dashboard": {
@@ -264,7 +268,8 @@
     "capacityHint": "الحمل النقطي لمقطع الترس، وتصنيف الرافعة",
     "rentalOrSale": "إيجار / بيع",
     "emptyWeightKg": "الوزن فارغًا (كغ)",
-    "importLabelCode": "رمز QR / RFID"
+    "importLabelCode": "رمز QR / RFID",
+    "discipline": "التخصص"
   },
   "units": {
     "title": "الأجهزة (الأرقام التسلسلية)",
@@ -298,7 +303,8 @@
     "addTitle": "إضافة ملصق لـ {{target}}",
     "addHint": "امسح الباركود/ملصق QR الذي استخدمته في نظامك السابق؛ يُربط بهذا السجل ويستمر العمل به كما هو.",
     "showQr": "عرض QR",
-    "none": "لا توجد ملصقات لهذا السجل"
+    "none": "لا توجد ملصقات لهذا السجل",
+    "unitHint": "في المعدات المتتبعة بالرقم التسلسلي يرتبط الملصق بكل جهاز على حدة."
   },
   "quotes": {
     "title": "عروض الأسعار",
@@ -344,7 +350,7 @@
     "currentFactor": "المطبّق",
     "factorSummary": "{{days}} يوم ← ×{{factor}}",
     "discountPercent": "الخصم العام %",
-    "vatRate": "ضريبة القيمة المضافة %",
+    "vatPercent": "ضريبة القيمة المضافة %",
     "saveAndRecalculate": "حفظ وإعادة الحساب",
     "recalculated": "تمت إعادة حساب العرض",
     "subtotal": "المجموع الفرعي",
@@ -462,7 +468,8 @@
     "equipmentType": {
       "Physical": "معدات للإيجار",
       "Consumable": "مواد مستهلكة",
-      "Sale": "منتج للبيع"
+      "ForSale": "منتج للبيع",
+      "Case": "صندوق"
     },
     "labelType": {
       "RentmanQr": "ملصق QR",
@@ -472,15 +479,15 @@
     },
     "stockLocationType": {
       "Warehouse": "مستودع",
-      "StorageLocation": "مخزن فرعي"
+      "Storage": "مخزن فرعي"
     },
     "movementAction": {
-      "CheckOut": "إخراج",
-      "CheckIn": "إرجاع",
+      "CheckedOut": "إخراج",
+      "CheckedIn": "إرجاع",
       "LabelAssigned": "ربط ملصق",
       "ProjectStatusChanged": "تغيير الحالة",
-      "TransferOut": "نقل (صادر)",
-      "TransferIn": "نقل (وارد)"
+      "TransferredOut": "نقل (صادر)",
+      "TransferredIn": "نقل (وارد)"
     },
     "quoteLineType": {
       "Equipment": "معدات",
@@ -552,15 +559,27 @@
       "Flown": "معلّق"
     },
     "ledStageCarrier": {
-      "Scaff": "برج سقالة",
+      "Scaffold": "برج سقالة",
       "LedFrame": "إطار LED"
     },
     "equipmentDiscipline": {
       "Led": "LED",
+      "Video": "فيديو",
       "Sound": "الصوت",
       "Light": "الإضاءة",
       "Truss": "الترس",
-      "Scaff": "السقالة"
+      "Scaffold": "السقالة"
+    },
+    "unitJobState": {
+      "Out": "في الموقع",
+      "Returned": "عاد",
+      "Overdue": "متأخر"
+    },
+    "caseSkipReason": {
+      "OnAnotherProject": "في مهمة أخرى",
+      "NotAvailable": "ليس في المستودع",
+      "NotOut": "لم يخرج مع الصندوق",
+      "AlreadyOut": "خرج بالفعل"
     }
   },
   "errors": {
@@ -570,7 +589,8 @@
       "Unauthorized": "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مرة أخرى.",
       "Forbidden": "ليست لديك صلاحية لهذا الإجراء.",
       "Unexpected": "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.",
-      "Network": "تعذر الوصول إلى الخادم. تحقق من الاتصال."
+      "Network": "تعذر الوصول إلى الخادم. تحقق من الاتصال.",
+      "ModuleLoad": "تعذّر تحميل المكوّن اللازم لهذه العملية. أعد تحميل الصفحة وحاول مرة أخرى."
     },
     "Account": {
       "InvalidCredentials": "اسم المستخدم أو كلمة المرور غير صحيحة.",
@@ -638,7 +658,7 @@
       "NotEditable": "لا يمكن تغيير عروض الأسعار ذات الحالة \"{{status}}\". أنشئ مراجعة.",
       "ProjectHasNoDates": "حدد تواريخ استخدام المشروع قبل إنشاء عرض السعر.",
       "InvalidDiscount": "يجب أن يكون الخصم بين 0 و 100.",
-      "InvalidVatRate": "يجب أن تكون نسبة ضريبة القيمة المضافة بين 0 و 100.",
+      "InvalidVatPercent": "يجب أن تكون نسبة ضريبة القيمة المضافة بين 0 و 100.",
       "LineNotFound": "لم يتم العثور على بند عرض السعر.",
       "InvalidStatusTransition": "لا يمكن تغيير حالة عرض السعر من \"{{from}}\" إلى \"{{to}}\".",
       "HasNoLines": "أضف بندًا واحدًا على الأقل قبل إرسال عرض السعر.",
@@ -744,12 +764,23 @@
       "JobSection": "شاشات LED",
       "NoWarehouse": "بدون مستودع"
     },
-    "SitePlan": {
-      "TooManyItems": "يتسع المخطط لـ {{limit}} عنصر كحد أقصى.",
-      "ItemNeedsEquipmentOrLabel": "يجب أن يكون العنصر معدة أو أن يحمل اسمًا على الأقل.",
-      "ZoneInvalidShape": "يحتاج الشكل إلى {{needed}} زوايا على الأقل.",
-      "AlreadyExists": "هذا العمل لديه مخطط موقع بالفعل.",
-      "VenueNotSet": "أدخل قياسات القاعة أولاً."
+    "ProjectVenue": {
+      "RoomNotSet": "أدخل قياسات القاعة أولاً."
+    },
+    "Case": {
+      "NotACase": "هذه المعدة ليست صندوقًا.",
+      "NotEmpty": "أفرغ الصندوق أولًا ({{code}}).",
+      "HasUnits": "لا يمكن تحويل معدة لها أجهزة إلى صندوق ({{code}}).",
+      "HasDefaultContent": "لا يمكن تحويل معدة لها محتوى افتراضي إلى صندوق ({{code}}).",
+      "InsideCase": "لا يمكن وضع صندوق داخل صندوق ({{code}}).",
+      "NeedsUnit": "اختر الجهاز للمعدات المتتبعة بالرقم التسلسلي ({{code}}).",
+      "UnitMismatch": "هذا الجهاز لا يخص المعدة المختارة ({{unit}}).",
+      "UnitTaken": "{{unit}} موجود بالفعل في {{case}}.",
+      "UnitQuantityFixed": "سطر الجهاز هو جهاز واحد دائمًا.",
+      "IsOut": "الصندوق في مهمة ({{code}})؛ عدّله بعد عودته.",
+      "UnitOnProject": "{{unit}} في مهمة: {{project}}.",
+      "UnitNotAvailable": "{{unit}} ليس في المستودع (الحالة: {{status}}).",
+      "UnitAlreadyHere": "{{unit}} موجود بالفعل في هذا الصندوق."
     }
   },
   "roles": {
@@ -816,7 +847,7 @@
     "Identity": "إدارة المستخدمين",
     "Maintenance": "الصيانة",
     "Suppliers": "الموردون",
-    "Led": "LED"
+    "Design": "التصميم"
   },
   "permissions": {
     "Equipment": "عرض المعدات",
@@ -846,11 +877,11 @@
     "Settings_LabelTemplates": "إدارة قوالب الملصقات",
     "Equipment_Delete": "حذف المعدات (يُسجَّل في سجل العمليات)",
     "Settings_AuditLog": "عرض سجل العمليات",
-    "Led": "وحدة LED",
-    "Led_Manage": "تحرير بيانات LED الفنية",
-    "Led_Design": "خريطة البكسل والمحاكاة والمسرح ثلاثي الأبعاد",
-    "Led_Transport": "خطة التحميل والمركبات",
-    "Led_Quote": "تحويل الحساب إلى بنود عرض سعر"
+    "Design": "وحدة التصميم",
+    "Design_Manage": "تحرير البيانات الفنية",
+    "Design_Draft": "شاشات المسودة: Pixel Map والمحاكاة والمسرح ثلاثي الأبعاد",
+    "Design_Transport": "خطة التحميل والمركبات",
+    "Design_Quote": "نقل الحساب إلى عرض سعر"
   },
   "excel": {
     "export": "Excel",
@@ -1262,7 +1293,7 @@
     "locationName": "اسم الموقع",
     "locationCode": "الرمز",
     "currency": "العملة",
-    "vatRate": "الضريبة %",
+    "vatPercent": "الضريبة %",
     "country": "رمز الدولة",
     "rentmanWorkspace": "رقم مساحة عمل الملصقات (cmpID)",
     "rentmanWorkspaceHint": "قيمة cmpID في ملصقات QR الموجودة على الأجهزة. اتركه فارغًا إن لم يكن معروفًا.",
@@ -1290,7 +1321,7 @@
     "modulesHint": "الوحدات الإضافية التي اشترتها الشركة. أما من يستخدمها داخل الشركة فتحدده الأدوار.",
     "noModules": "لا توجد وحدات إضافية",
     "module": {
-      "Led": "LED (تصميم الشاشات والحساب)"
+      "Design": "التصميم (مسودة العرض والحساب)"
     }
   },
   "subscriptionWarning": "ينتهي اشتراككم في {{date}} (متبقٍ {{count}} يوم). يرجى التواصل معنا للتجديد.",
@@ -1303,8 +1334,6 @@
     "unitsFile": "الأجهزة المؤرشفة"
   },
   "equipmentList": {
-    "columns": "الأعمدة",
-    "resetColumns": "العودة إلى الافتراضي",
     "more": "المزيد",
     "exportAll": "تصدير الكل إلى Excel",
     "exportSelected": "تصدير إلى Excel",
@@ -1343,7 +1372,14 @@
     "generate": "إنشاء",
     "docTitle": "{{code}} · ملصقات ({{count}})",
     "docTitleMany": "ملصقات ({{count}})",
-    "closeAll": "إغلاق الكل"
+    "closeAll": "إغلاق الكل",
+    "pickAll": "الكل",
+    "pickNone": "لا شيء",
+    "pickUnlabelled": "بلا ملصق فقط",
+    "hasLabel": "له ملصق",
+    "noLabel": "بلا ملصق",
+    "onProject": "في المهمة {{number}}",
+    "retired": "المؤرشفة والمفقودة ({{count}})"
   },
   "equipmentQuote": {
     "showInQuotes": "إظهار في عروض الأسعار",
@@ -1447,7 +1483,18 @@
     "confirmNotPlanned": "غير موجود في عرض السعر.",
     "confirmOverPlanned": "يُمسح بأكثر من الكمية المخططة.",
     "confirmYes": "نعم، أضفه",
-    "addedToExtras": "أُضيف إلى \"منتجات مضافة\""
+    "addedToExtras": "أُضيف إلى \"منتجات مضافة\"",
+    "confirmTakeOutOfCase": "{{unit}} معبأ في {{case}}. هل تخرجه وتمسحه وحده؟",
+    "takeOutYes": "أخرجه وامسحه",
+    "confirmPartialTitle": "سيخرج الصندوق ناقصًا",
+    "confirmPartial": "{{count}} من {{total}} عنصرًا لا يمكنها الخروج. هل ترسل الصندوق بالباقي؟",
+    "partialYes": "أرسل بالباقي",
+    "caseOut": "خرج {{count}} عنصرًا مع الصندوق",
+    "caseIn": "عاد {{count}} عنصرًا مع الصندوق",
+    "caseLeftBehind": "بقي {{count}} عنصرًا",
+    "caseMissing": "{{count}} عنصرًا ليست في الصندوق",
+    "takenOutOfCase": "أُخرج من الصندوق",
+    "insideCaseTitle": "الجهاز معبأ في صندوق"
   },
   "led": {
     "inventoryTitle": "مخزون LED",
@@ -1474,15 +1521,15 @@
     "height": "الارتفاع",
     "pixelWidth": "البكسل (عرض)",
     "pixelHeight": "البكسل (ارتفاع)",
-    "wattMax": "الواط الأقصى",
-    "wattAvg": "الواط المتوسط",
+    "powerMaxW": "الواط الأقصى",
+    "powerAvgW": "الواط المتوسط",
     "wattHint": "بدونه لا يمكن حساب الطاقة.",
     "maxLink": "أقصى ربط",
     "avgLink": "الربط المتوسط",
     "linkHint": "عدد اللوحات على دائرة 16 أمبير؛ فارغ = يُحسب من التيار.",
-    "angleMin": "أدنى زاوية",
-    "angleMax": "أقصى زاوية",
-    "angleStep": "خطوة الزاوية",
+    "angleMinDeg": "أدنى زاوية",
+    "angleMaxDeg": "أقصى زاوية",
+    "angleStepDeg": "خطوة الزاوية",
     "angleHint": "للوحات المنحنية فقط.",
     "transportKind": "النقل",
     "casePanelCount": "العدد في الصندوق",
@@ -1694,7 +1741,18 @@
         "Scaff": "سقالة · {{m}} م",
         "Flown": "ترس · {{m}} م"
       }
-    }
+    },
+    "widthPanels": "العرض (لوحات)",
+    "heightPanels": "الارتفاع (لوحات)",
+    "widthM": "العرض (م)",
+    "heightM": "الارتفاع (م)",
+    "area": "المساحة",
+    "resolution": "الدقة",
+    "noWeight": "بلا وزن",
+    "totalPanels": "الإجمالي",
+    "nothingInJob": "لا توجد شاشات أو معدات فيديو في المهمة بعد.",
+    "videoEquipment": "معدات الفيديو",
+    "videoEquipmentHint": "سويتشر، ميديا سيرفر، كابل… لا يُقترح شيء هنا."
   },
   "pixel": {
     "label": {
@@ -1709,14 +1767,22 @@
     "zoomOut": "تصغير",
     "tipHover": "نوع اللوحة",
     "addSideHint": "أضف الشاشة نفسها على هذا الجانب (Shift: يبقى التحديد)",
+    "addSide": {
+      "top": "أضف الشاشة نفسها في الأعلى",
+      "right": "أضف الشاشة نفسها على اليمين",
+      "bottom": "أضف الشاشة نفسها في الأسفل",
+      "left": "أضف الشاشة نفسها على اليسار"
+    },
     "cut": {
       "tool": "قص",
       "hint": "وضع قص اللوحات",
       "hintOn": "انقر على اللوحات أو ارسم مربعًا ثم اضغط «قص».",
       "picked": "تم تحديد {{count}} لوحة",
       "locked": "هذه الميزة مغلقة",
-      "all": "لا يمكن قص الشاشة بالكامل.",
-      "tooMany": "نتج عن ذلك عدد كبير من مناطق القص."
+      "error": {
+        "all": "لا يمكن قص الشاشة بالكامل.",
+        "tooMany": "نتج عن ذلك عدد كبير من مناطق القص."
+      }
     },
     "merge": {
       "tool": "دمج",
@@ -1737,6 +1803,18 @@
   "stage3d": {
     "audience": "الجمهور",
     "noWebgl": "هذا المتصفح لا يدعم العرض ثلاثي الأبعاد.",
+    "dim": {
+      "width": "العرض {{value}}",
+      "height": "الارتفاع {{value}}",
+      "bottom": "الحافة السفلية {{value}}",
+      "stageWidth": "عرض المسرح {{value}}",
+      "stageDepth": "عمق المسرح {{value}}"
+    },
+    "carrierLabel": {
+      "LedFrame": "هيكل LED {{value}}",
+      "Scaffold": "سقالة {{value}}",
+      "Flown": "معلّق {{value}}"
+    },
     "bom": {
       "basePlates": "ألواح القاعدة",
       "diagonals": "أقطار",
@@ -1924,5 +2002,60 @@
     "grid": "الشبكة",
     "panels": "لوحات LED",
     "stageUp": "المسرح"
+  },
+  "bulk": {
+    "move": "نقل إلى مجلد",
+    "moveTitle": "نقل {{count}} منتجًا",
+    "moveHint": "تُنقل المنتجات إلى المجلد الذي تختاره؛ ولا يتغير اسمها ولا بياناتها ولا أجهزتها. والتخصص يأتي من المجلد، لذا يُحدَّد أيضًا.",
+    "pickFolder": "اختر مجلدًا",
+    "moved": "تم نقل {{count}} منتجًا.",
+    "willBeTrade": "منتجات هذا المجلد تخص: {{trade}}",
+    "folderHasNoTrade": "هذا المجلد بلا تخصص.",
+    "folderHasNoTradeHint": "ستُنقل المنتجات لكنها لن تظهر في أي شاشة تصميم. امنح المجلد تخصصًا من المعدات ← مدير المجلدات.",
+    "role": "دور LED",
+    "roleTitle": "امنح {{count}} منتجًا دور LED",
+    "applyRole": "تطبيق",
+    "roleApplied": "تم حفظ {{count}} منتجًا بوصفها {{role}}.",
+    "sameValuesWarning": "تُكتب القيم أدناه على كل منتج محدد.",
+    "sameValuesHint": "لذا استخدمها فقط عندما تكون السجلات من الطراز نفسه. تحديد كبائن بمسافات بكسل مختلفة معًا يجعل كل الحسابات خاطئة بصمت.",
+    "roleAfterHint": "أما بقية البيانات التقنية (الواط، الصندوق، الزوايا، المعالجات المتوافقة) فتُدخل من تبويب LED في بطاقة كل منتج."
+  },
+  "unitJobs": {
+    "tab": "سجل المهام",
+    "empty": "لم يخرج هذا الجهاز في أي مهمة بعد.",
+    "out": "الخروج",
+    "in": "العودة",
+    "days": "في الموقع (أيام)",
+    "state": "الحالة",
+    "scans": "الحركات",
+    "by": "{{name}}"
+  },
+  "caseContent": {
+    "add": "إضافة إلى الصندوق",
+    "empty": "الصندوق فارغ. أضف محتوياته من هنا.",
+    "items": "عناصر",
+    "emptyWeight": "فارغ",
+    "loadedWeight": "محمّل",
+    "contentPrice": "إجمالي المحتوى",
+    "quantity": "الكمية",
+    "weight": "الوزن",
+    "removeConfirm": "إخراج هذا من الصندوق؟",
+    "removed": "أُخرج من الصندوق",
+    "pickEquipment": "ابحث عن معدة",
+    "pickUnit": "أي جهاز سيوضع؟",
+    "inCase": "في {{name}}",
+    "noUnits": "لا توجد أجهزة لهذه المعدة.",
+    "noWeight": "بلا وزن",
+    "atLeast": "{{weight}} على الأقل",
+    "unknownWeight": "{{count}} عناصر بلا وزن",
+    "unknownWeightTitle": "عناصر بلا وزن",
+    "scanHint": "امسح ملصق الجهاز أو اكتب الرمز",
+    "scanAdded": "أُضيف إلى الصندوق",
+    "scanIncreased": "الكمية الآن {{count}}",
+    "scanAlreadyHere": "هذا الجهاز موجود بالفعل في هذا الصندوق",
+    "moveTitle": "الجهاز في صندوق آخر",
+    "moveQuestion": "{{unit}} موجود الآن في {{case}}. هل تخرجه وتضعه هنا؟",
+    "moveYes": "أخرجه وأضفه هنا",
+    "moved": "أُخرج من {{case}}"
   }
 }

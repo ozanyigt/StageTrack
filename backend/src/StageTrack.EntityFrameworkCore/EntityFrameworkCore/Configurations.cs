@@ -19,6 +19,22 @@ internal static class ColumnTypes
     public const string Money = "decimal(18,2)";
     public const string Factor = "decimal(9,4)";
     public const string Percent = "decimal(5,2)";
+
+    /// <summary>Type size on a label, points.</summary>
+    public const string Points = "decimal(5,2)";
+
+    /// <summary>
+    /// Cubic metres. Six decimals because the unit is large and the things measured are not: a 5 cm cube is
+    /// 0.000125 m3, and at three decimals it would be stored as nothing at all - silently, since SQL Server
+    /// rounds rather than refuses. Transport and loading totals are only as honest as this column.
+    /// </summary>
+    public const string Volume = "decimal(12,6)";
+
+    /// <summary>
+    /// Pixel pitch, millimetres. Four decimals because real pitches have them - P1.5625, P1.953125 - and a
+    /// firm that types the manufacturer's figure should read back the same figure.
+    /// </summary>
+    public const string Pitch = "decimal(9,4)";
     public const string Quantity = "decimal(18,2)";
     public const string Measure = "decimal(12,3)";
 }
@@ -30,7 +46,7 @@ public class CompanyConfiguration : IEntityTypeConfiguration<Company>
         b.Property(x => x.Name).HasMaxLength(256).IsRequired();
         b.Property(x => x.Code).HasMaxLength(16).IsRequired();
         b.Property(x => x.DefaultCurrency).HasMaxLength(QuoteConsts.MaxCurrencyLength).IsRequired();
-        b.Property(x => x.DefaultVatRate).HasColumnType(ColumnTypes.Percent);
+        b.Property(x => x.DefaultVatPercent).HasColumnType(ColumnTypes.Percent);
         b.Property(x => x.CountryCode).HasMaxLength(2).IsRequired();
         b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
         b.HasIndex(x => x.RentmanWorkspaceId);
@@ -166,7 +182,7 @@ public class EquipmentConfiguration : IEntityTypeConfiguration<Equipment>
         b.Property(x => x.ShowInQuotes).HasDefaultValue(true);
         b.HasOne<Suppliers.Supplier>().WithMany().HasForeignKey(x => x.PurchaseSupplierId).OnDelete(DeleteBehavior.Restrict);
         b.Property(x => x.WeightKg).HasColumnType(ColumnTypes.Measure);
-        b.Property(x => x.VolumeM3).HasColumnType(ColumnTypes.Measure);
+        b.Property(x => x.VolumeM3).HasColumnType(ColumnTypes.Volume);
         b.Property(x => x.LengthCm).HasColumnType(ColumnTypes.Measure);
         b.Property(x => x.WidthCm).HasColumnType(ColumnTypes.Measure);
         b.Property(x => x.HeightCm).HasColumnType(ColumnTypes.Measure);
@@ -178,9 +194,28 @@ public class EquipmentConfiguration : IEntityTypeConfiguration<Equipment>
         b.Property(x => x.InspectionDescription).HasMaxLength(EquipmentDetailConsts.MaxInspectionDescriptionLength);
         b.HasIndex(x => new { x.CompanyId, x.Code }).IsUnique().HasFilter("[IsDeleted] = 0");
         b.HasIndex(x => new { x.CompanyId, x.FolderId });
+        // The equipment list sorts by name as often as it filters by folder.
+        b.HasIndex(x => new { x.CompanyId, x.Name });
         b.HasOne<EquipmentFolder>().WithMany().HasForeignKey(x => x.FolderId).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(x => x.Relations).WithOne().HasForeignKey(x => x.EquipmentId).OnDelete(DeleteBehavior.Cascade);
         b.HasMany(x => x.Suppliers).WithOne().HasForeignKey(x => x.EquipmentId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class CaseContentConfiguration : IEntityTypeConfiguration<CaseContent>
+{
+    public void Configure(EntityTypeBuilder<CaseContent> b)
+    {
+        b.ToTable("CaseContents");
+
+        // A device is in one case or in none; the filter keeps a deleted line from holding it hostage.
+        b.HasIndex(x => new { x.CompanyId, x.UnitId }).IsUnique().HasFilter("[IsDeleted] = 0 AND [UnitId] IS NOT NULL");
+        b.HasIndex(x => new { x.CompanyId, x.CaseEquipmentId, x.SortOrder });
+
+        // Restrict both ways: emptying the case is a decision, not something a delete does quietly.
+        b.HasOne<Equipment>().WithMany().HasForeignKey(x => x.CaseEquipmentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Equipment>().WithMany().HasForeignKey(x => x.EquipmentId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<EquipmentUnit>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -222,7 +257,8 @@ public class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
         b.Property(x => x.Country).HasMaxLength(128);
         b.Property(x => x.Website).HasMaxLength(256);
         b.Property(x => x.Notes).HasMaxLength(2000);
-        b.HasIndex(x => new { x.CompanyId, x.Name });
+        // Checked in the domain before insert; the index is what makes two concurrent creates impossible.
+        b.HasIndex(x => new { x.CompanyId, x.Name }).IsUnique().HasFilter("[IsDeleted] = 0");
     }
 }
 
@@ -257,7 +293,12 @@ public class LabelTemplateConfiguration : IEntityTypeConfiguration<LabelTemplate
     public void Configure(EntityTypeBuilder<LabelTemplate> b)
     {
         b.Property(x => x.Name).HasMaxLength(LabelTemplateConsts.MaxNameLength).IsRequired();
-        b.Property(x => x.FontSizePt).HasColumnType(ColumnTypes.Percent);
+        b.Property(x => x.FontSizePt).HasColumnType(ColumnTypes.Points);
+        b.HasIndex(x => x.CompanyId);
+
+        // "The default one" has to be one: the code clears the old default before setting a new one, and this
+        // index is what stops a half-finished save from leaving two.
+        b.HasIndex(x => x.CompanyId).IsUnique().HasFilter("[IsDeleted] = 0 AND [IsDefault] = 1");
     }
 }
 
@@ -304,6 +345,8 @@ public class EquipmentUnitConfiguration : IEntityTypeConfiguration<EquipmentUnit
         b.HasIndex(x => new { x.CompanyId, x.InternalRef });
         b.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.EquipmentId, x.Status });
+        // The dashboard counts a firm's devices by status, with no equipment to narrow it.
+        b.HasIndex(x => new { x.CompanyId, x.IsArchived, x.Status });
         b.HasIndex(x => x.CurrentProjectId);
         b.HasOne<Equipment>().WithMany().HasForeignKey(x => x.EquipmentId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<StockLocation>().WithMany().HasForeignKey(x => x.StockLocationId).OnDelete(DeleteBehavior.Restrict);
@@ -339,7 +382,10 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         b.Property(x => x.City).HasMaxLength(128);
         b.Property(x => x.Country).HasMaxLength(128);
         b.Property(x => x.Notes).HasMaxLength(2000);
-        b.HasIndex(x => new { x.CompanyId, x.TaxNumber });
+        // The code checks these before inserting; without the index two concurrent creates both pass the
+        // check and both commit. A tax number nobody entered is not a duplicate, hence the NULL clause.
+        b.HasIndex(x => new { x.CompanyId, x.TaxNumber }).IsUnique()
+            .HasFilter("[IsDeleted] = 0 AND [TaxNumber] IS NOT NULL");
         b.HasIndex(x => new { x.CompanyId, x.Name });
     }
 }
@@ -349,7 +395,7 @@ public class ProjectConfiguration : IEntityTypeConfiguration<Project>
     public void Configure(EntityTypeBuilder<Project> b)
     {
         b.Property(x => x.Name).HasMaxLength(ProjectConsts.MaxNameLength).IsRequired();
-        b.Property(x => x.Venue).HasMaxLength(ProjectConsts.MaxVenueLength);
+        b.Property(x => x.VenueName).HasMaxLength(ProjectConsts.MaxVenueNameLength);
         b.Property(x => x.Color).HasMaxLength(ProjectConsts.MaxColorLength).IsRequired();
         b.Property(x => x.ProjectType).HasMaxLength(ProjectConsts.MaxProjectTypeLength);
         b.Property(x => x.Notes).HasMaxLength(ProjectConsts.MaxNotesLength);
@@ -378,7 +424,7 @@ public class ProjectCrewMemberConfiguration : IEntityTypeConfiguration<ProjectCr
 {
     public void Configure(EntityTypeBuilder<ProjectCrewMember> b)
     {
-        b.ToTable("ProjectCrew");
+        b.ToTable("ProjectCrewMembers");
         b.Property(x => x.Function).HasMaxLength(128);
         b.HasIndex(x => new { x.ProjectId, x.UserId }).IsUnique();
         b.HasIndex(x => x.UserId);
@@ -390,7 +436,7 @@ public class ProjectEquipmentConfiguration : IEntityTypeConfiguration<ProjectEqu
 {
     public void Configure(EntityTypeBuilder<ProjectEquipment> b)
     {
-        b.ToTable("ProjectEquipment");
+        b.ToTable("ProjectEquipmentLines");
         b.Property(x => x.Notes).HasMaxLength(1000);
         b.HasIndex(x => x.EquipmentId);
         b.HasOne<Equipment>().WithMany().HasForeignKey(x => x.EquipmentId).OnDelete(DeleteBehavior.Restrict);
@@ -419,6 +465,8 @@ public class RentalFactorProfileConfiguration : IEntityTypeConfiguration<RentalF
     {
         b.Property(x => x.Name).HasMaxLength(RentalFactorConsts.MaxNameLength).IsRequired();
         b.Property(x => x.ExtraDayFactor).HasColumnType(ColumnTypes.Factor);
+        b.HasIndex(x => x.CompanyId);
+        b.HasIndex(x => x.CompanyId).IsUnique().HasFilter("[IsDeleted] = 0 AND [IsDefault] = 1");
         b.HasMany(x => x.Steps).WithOne().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -442,13 +490,15 @@ public class QuoteConfiguration : IEntityTypeConfiguration<Quote>
         b.Property(x => x.RejectionReason).HasMaxLength(QuoteConsts.MaxRejectionReasonLength);
         b.Property(x => x.Factor).HasColumnType(ColumnTypes.Factor);
         b.Property(x => x.DiscountPercent).HasColumnType(ColumnTypes.Percent);
-        b.Property(x => x.VatRate).HasColumnType(ColumnTypes.Percent);
+        b.Property(x => x.VatPercent).HasColumnType(ColumnTypes.Percent);
         b.Property(x => x.Subtotal).HasColumnType(ColumnTypes.Money);
         b.Property(x => x.DiscountAmount).HasColumnType(ColumnTypes.Money);
         b.Property(x => x.NetTotal).HasColumnType(ColumnTypes.Money);
         b.Property(x => x.VatAmount).HasColumnType(ColumnTypes.Money);
         b.Property(x => x.GrandTotal).HasColumnType(ColumnTypes.Money);
         b.HasIndex(x => new { x.CompanyId, x.Number, x.Revision }).IsUnique().HasFilter("[IsDeleted] = 0");
+        // The quote list opens sorted by issue date; without this every page is a full company sort.
+        b.HasIndex(x => new { x.CompanyId, x.IssueDate });
         b.HasIndex(x => x.ProjectId);
         b.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<RentalFactorProfile>().WithMany().HasForeignKey(x => x.RentalFactorProfileId).OnDelete(DeleteBehavior.Restrict);
